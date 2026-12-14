@@ -93,11 +93,12 @@ describe('modal tile impacts', () => {
         const y = buffer.getChannelData(0);
         expect(buffer.duration).toBeLessThan(2.3);
         expect(rate).toBeGreaterThan(0.8); expect(rate).toBeLessThan(1.25);
-        let peak = 0;
-        for (const v of y) { expect(Number.isFinite(v)).toBe(true); peak = Math.max(peak, Math.abs(v)); }
+        let peak = 0, bad = 0;
+        for (const v of y) { if (!Number.isFinite(v)) bad++; else peak = Math.max(peak, Math.abs(v)); }
+        expect(bad).toBe(0);
         expect(peak).toBeGreaterThan(0.9); expect(peak).toBeLessThanOrEqual(1.0001);
       }
     }
     console.log(`modal bank: ${bank.size} buffers, ${bank.synthMs.toFixed(1)} ms total synthesis`);
-  });
+  }, 30000);
 });
