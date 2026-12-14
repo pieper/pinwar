@@ -214,6 +214,20 @@ export class Game {
         break;
       case 'bomb':
         sfx.dragonRoar(boardToWorld(e.cx, e.cy, 0.05));
+        if (e.kind === 'bomb_keg') sfx.thunder(boardToWorld(e.cx, e.cy, 0.05));
+        break;
+      case 'treasure':
+        if (e.kind !== 'thunder' && e.kind !== 'keg') sfx.treasure(boardToWorld(e.x, e.y, 0.05), e.kind);
+        break;
+      case 'thunder':
+        sfx.thunder(boardToWorld(e.x, e.y, 0.05));
+        break;
+      case 'sealHold':
+        sfx.sealHold();
+        this.hud.announce('🟢 THE JADE SEAL HOLDS — the Syndicate cannot advance');
+        break;
+      case 'tigerVolley':
+        sfx.tigerVolley(boardToWorld(this.sim.launchX, 560, 0.05));
         break;
       case 'lockCapture':
         sfx.lockClunk(boardToWorld(e.x, e.y, 0.05), e.held, e.capacity);

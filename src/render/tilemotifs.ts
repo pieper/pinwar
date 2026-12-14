@@ -3,14 +3,16 @@
 // cinnabar = plum-blossom flower tile, bronze = green dragon (發); the bombs are the red dragon (中,
 // 3x3 blast) and the east wind (東, which sweeps its row).
 
-export const MOTIFS = ['bamboo', 'circles', 'wan', 'plum', 'fa', 'zhong', 'dong', 'white'] as const;
+export const MOTIFS = ['bamboo', 'circles', 'wan', 'plum', 'fa', 'zhong', 'dong', 'white', 'iron', 'bao'] as const;
 export type Motif = typeof MOTIFS[number];
 
 const CJK = '"Kaiti SC", "STKaiti", "KaiTi", "BiauKai", "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Noto Sans CJK SC", "PingFang SC", "Hiragino Mincho ProN", serif';
 const INK = { red: '#b3122a', green: '#17703a', blue: '#1b4a96', black: '#16120e', gold: '#b8862b' };
 
 /** Motif for a block's material tier / special. */
-export function motifFor(material: string, special: string | null): number {
+export function motifFor(material: string, special: string | null, armored = false): number {
+  if (special === 'bomb_keg') return MOTIFS.indexOf('bao');
+  if (armored) return MOTIFS.indexOf('iron');
   if (special === 'bomb_area') return MOTIFS.indexOf('zhong');
   if (special === 'bomb_row') return MOTIFS.indexOf('dong');
   const m: Record<string, Motif> = { jade: 'bamboo', lapis: 'circles', amethyst: 'wan', cinnabar: 'plum', bronze: 'fa' };
@@ -85,6 +87,23 @@ function drawMotif(g: G, m: Motif, s: number) {
     case 'fa': glyph(g, '發', c, c * 1.04, s * 0.7, INK.green); break;
     case 'zhong': glyph(g, '中', c, c * 1.04, s * 0.74, INK.red); break;
     case 'dong': glyph(g, '東', c, c * 1.04, s * 0.72, INK.blue); break;
+    case 'iron': {
+      // a vault wall: a gunmetal face (the shader's) bound in bright steel straps, gold rivets
+      g.strokeStyle = '#8d8a86'; g.lineWidth = s * 0.08;
+      g.strokeRect(s * 0.1, s * 0.1, s * 0.8, s * 0.8);
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = s * 0.012;
+      g.strokeRect(s * 0.075, s * 0.075, s * 0.85, s * 0.85);
+      for (const [x, y] of [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9], [0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9]]) {
+        g.fillStyle = INK.gold; g.beginPath(); g.arc(x * s, y * s, s * 0.05, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,240,200,0.7)'; g.beginPath(); g.arc(x * s - s * 0.014, y * s - s * 0.014, s * 0.017, 0, Math.PI * 2); g.fill();
+      }
+      break;
+    }
+    case 'bao':
+      glyph(g, '爆', c, c * 1.04, s * 0.7, INK.red);
+      g.strokeStyle = INK.gold; g.lineWidth = s * 0.03;
+      g.beginPath(); g.arc(c, c, s * 0.42, 0, Math.PI * 2); g.stroke();
+      break;
     case 'white':
       g.strokeStyle = INK.blue; g.lineWidth = s * 0.04;
       g.strokeRect(s * 0.18, s * 0.14, s * 0.64, s * 0.72);

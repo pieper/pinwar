@@ -56,3 +56,17 @@ export const FEVER_SPINS = 5;
 export function reelStopTimes(dur: number, reach: boolean): [number, number, number] {
   return reach ? [0.8, 1.35, dur - 0.15] : [0.8, 1.35, dur - 0.2];
 }
+
+// Escalation (difficulty ramp + Syndicate vaults); off in the legacy parity harness.
+/** Wave from which tile HP, density and toughness start to climb. */
+export const ESC_FROM = 6;
+/** HP multiplier per wave past ESC_FROM: 1 + LIN·w + QUAD·w². */
+export const ESC_LIN = 0.004;
+export const ESC_QUAD = 0;
+/** Vault wall HP as multiples of the wave's base HP: the edges (the ways in) and the corners. */
+export const VAULT_EDGE = 2.4;
+export const VAULT_CORNER = 1.5;
+/** Vault treasures: War Chest orbs, Powder Keg blast reach (cells from centre) and damage multiplier. */
+export const CHEST_ORBS = 5;
+export const KEG_REACH = 2;
+export const KEG_DMG = 1.5;

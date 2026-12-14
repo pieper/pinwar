@@ -1,5 +1,7 @@
 // Runtime SDF glyph atlas (TinySDF-style EDT) for the numerals painted on blocks and pickups.
-export const GLYPHS = '0123456789+×';
+/** Numerals, plus the four vault-treasure seals: gold 金, tiger 虎, seal 印, thunder 雷 (fills the 4x4 atlas). */
+export const GLYPHS = '0123456789+×金虎印雷';
+const CJK_FONT = '"Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "PingFang SC", "Noto Serif CJK SC", "Noto Sans CJK SC", "Microsoft YaHei", serif';
 export const ATLAS_COLS = 4;
 const CELL = 96;
 const RADIUS = 14;
@@ -43,7 +45,7 @@ export function buildGlyphAtlas(): { data: Uint8Array; size: number } {
   for (let g = 0; g < GLYPHS.length; g++) {
     ctx.clearRect(0, 0, CELL, CELL);
     ctx.fillStyle = '#fff';
-    ctx.font = font;
+    ctx.font = GLYPHS.charCodeAt(g) > 0x2e80 ? `700 ${Math.round(CELL * 0.6)}px ${CJK_FONT}` : font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(GLYPHS[g], CELL / 2, CELL / 2 + CELL * 0.04);

@@ -36,7 +36,9 @@ export const SYNDICATE = group('syndicate');
 export const CAST_WORLD = castData.world as { title: string; logline: string };
 
 /** Block material ladder by max HP (legacy palette, re-imagined as precious materials). */
-export function blockMaterial(maxHp: number, special: string | null) {
+export function blockMaterial(maxHp: number, special: string | null, armored = false) {
+  if (special === 'bomb_keg') return { name: 'lacquer', color: '#1a1210', metal: 0.0, rough: 0.24 };
+  if (armored) return { name: 'iron', color: '#3a332d', metal: 1.0, rough: 0.42 };
   if (special === 'bomb_row') return { name: 'lacquer', color: '#ea580c', metal: 0.0, rough: 0.28 };
   if (special === 'bomb_area') return { name: 'lacquer', color: '#dc2626', metal: 0.0, rough: 0.28 };
   if (maxHp <= 3) return { name: 'jade', color: '#0d9488', metal: 0.0, rough: 0.22 };

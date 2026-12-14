@@ -66,7 +66,8 @@ export function raycastCircleVsBox(
   return { t: tmin, x: hx, y: hy, nx: hitNx, ny: hitNy };
 }
 
-export function computeTrajectoryPreview(launchX: number, aimAngle: number, blocks: readonly Block[], maxBounces = MAX_PREVIEW_BOUNCES, originY = LAUNCH_Y): PreviewPoint[] {
+/** `damage`: HP a hit removes (2 during a Tiger Talisman volley). */
+export function computeTrajectoryPreview(launchX: number, aimAngle: number, blocks: readonly Block[], maxBounces = MAX_PREVIEW_BOUNCES, originY = LAUNCH_Y, damage = 1): PreviewPoint[] {
   const pts: PreviewPoint[] = [{ x: launchX, y: originY, bounce: 0 }];
   let ox = launchX;
   let oy = originY;
@@ -111,7 +112,7 @@ export function computeTrajectoryPreview(launchX: number, aimAngle: number, bloc
     pts.push({ x: best.x, y: best.y, bounce, isFloor: !!best.isFloor, blockId: hitBlockId });
     if (best.isFloor) break;
 
-    if (hitBlockId !== null) simHp.set(hitBlockId, (simHp.get(hitBlockId) || 1) - 1);
+    if (hitBlockId !== null) simHp.set(hitBlockId, (simHp.get(hitBlockId) || 1) - damage);
 
     const dot = dx * best.nx + dy * best.ny;
     dx = dx - 2 * dot * best.nx;

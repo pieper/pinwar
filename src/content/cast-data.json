@@ -271,7 +271,9 @@
     "#ece6da",
     "#c1121f"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/lu-ah-san/portrait.webp"
+   }
   },
   {
    "id": "shen-cuiying",
@@ -296,7 +298,9 @@
     "#5b7fb0",
     "#d9b45a"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/shen-cuiying/portrait.webp"
+   }
   },
   {
    "id": "teddy-bautista",
@@ -321,7 +325,9 @@
     "#0c0a0b",
     "#fbf7ee"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/teddy-bautista/portrait.webp"
+   }
   },
   {
    "id": "ma-shuying",
@@ -508,7 +514,9 @@
     "#f4efe6",
     "#e58fa8"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/tran-bao-ngoc/portrait.webp"
+   }
   },
   {
    "id": "sarangerel",
@@ -533,7 +541,9 @@
     "#e8674a",
     "#ea7a12"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/sarangerel/portrait.webp"
+   }
   },
   {
    "id": "mizushima-akane",
@@ -558,7 +568,9 @@
     "#0d0b0c",
     "#e0607e"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/mizushima-akane/portrait.webp"
+   }
   },
   {
    "id": "leah-nissim",
@@ -664,7 +676,9 @@
     "#c9a227",
     "#eeeae2"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/yuan-tiexin/portrait.webp"
+   }
   },
   {
    "id": "edmund-varley",
@@ -689,7 +703,9 @@
     "#eee6d3",
     "#1f5c3a"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/edmund-varley/portrait.webp"
+   }
   },
   {
    "id": "dolores-vance",
@@ -714,7 +730,9 @@
     "#c1121f",
     "#efe3c2"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/dolores-vance/portrait.webp"
+   }
   },
   {
    "id": "lim-siew-hoon",
@@ -739,7 +757,9 @@
     "#121012",
     "#d9708f"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/lim-siew-hoon/portrait.webp"
+   }
   },
   {
    "id": "luo-bianzhen",
@@ -764,7 +784,9 @@
     "#c1121f",
     "#d4a24c"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/luo-bianzhen/portrait.webp"
+   }
   },
   {
    "id": "wen-tiehua",
@@ -789,7 +811,9 @@
     "#b8bec6",
     "#3f6b3a"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/wen-tiehua/portrait.webp"
+   }
   }
  ]
 }

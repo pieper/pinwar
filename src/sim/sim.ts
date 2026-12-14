@@ -9,10 +9,17 @@ import {
   EJECT_INTERVAL, HEROINE_COUNT, LAUNCH_Y, LOCK_CAPACITY, LOCK_R, LOGICAL_W, LOOP_R, LOOP_RIDE, LOOP_TURN_CAP, MAX_PREVIEW_BOUNCES, MAX_ACTIVE_BALLS, PICKUP_R, PRINCESS_COUNT, RUSH_ACCEL, RUSH_MAX,
   SUBSTEPS, TOP_OFFSET, VOLLEY_INTERVAL,
   FEVER_SPINS, REEL_DUR, REEL_FEVER_P, REEL_HOLD, REEL_P, REEL_REACH_DUR, TULIP_OPEN_R, TULIP_R,
+  CHEST_ORBS, ESC_FROM, ESC_LIN, ESC_QUAD, KEG_DMG, KEG_REACH, VAULT_CORNER, VAULT_EDGE,
 } from './constants';
 import { mulberry32, type Rng } from './rng';
 import { computeTrajectoryPreview, raycastCircleVsBox } from './preview';
-import type { Ball, Block, BombKind, Lock, Loop, Phase, Pickup, PickupKind, PreviewPoint, Ride, RowPlan, RowPlanCell, ReelPayout, ReelSpin, SimEvent, Tulip } from './types';
+import type { Ball, Block, BombKind, Lock, Loop, Phase, Pickup, PickupKind, PreviewPoint, Ride, RowPlan, RowPlanCell, ReelPayout, ReelSpin, SimEvent, TreasureKind, Tulip } from './types';
+
+/** What each vault treasure is called when it is announced. */
+export const TREASURE_NAMES: Record<TreasureKind, string> = {
+  chest: 'WAR CHEST (+5 orbs)', tiger: 'TIGER TALISMAN (next volley hits ×2)', seal: 'JADE SEAL (halts their next advance)',
+  thunder: 'THUNDER DRUM (lightning down its row & column)', keg: 'POWDER KEG (5×5 blast)',
+};
 
 export class Sim {
   rng: Rng;
@@ -103,6 +110,24 @@ export class Sim {
   reelRng: Rng;
   /** Dragon Fever: spins left at the raised (post-jackpot) odds. */
   reelFever = 0;
+  /**
+   * Escalation: past the early eras the Syndicate's tiles get tougher and denser, and it starts
+   * building vaults: iron-bound walls round a treasure, so breaking in is a choice worth aiming for.
+   * Rows still come only from the intel stream (vaults need intel). The parity harness turns it off.
+   */
+  escalation = true;
+  /** HP a ball's hit removes this volley (2 under the Tiger Talisman). */
+  volleyDamage = 1;
+  /** Tiger Talismans waiting for the next volley. */
+  tigerCharges = 0;
+  /** Jade Seal taken: the Syndicate does not advance at the end of this turn. */
+  sealed = false;
+  /** Planned rows of a vault still to come (bottom wall first). */
+  private formation: RowPlan[] = [];
+  nextVaultWave = 5;
+  vaultsBuilt = 0;
+  /** HP multiplier coefficients (linear, quadratic per wave past ESC_FROM); tunable for balance runs. */
+  escCurve: [number, number] = [ESC_LIN, ESC_QUAD];
   private nextSpinId = 1;
   private nextEntityId = 1;
   private nextBallId = 1;
@@ -127,6 +152,12 @@ export class Sim {
     this.reelRng = mulberry32((this.seed ^ 0x68e31da4) >>> 0);
     this.nextPlan = null;
     this.agents = 0;
+    this.volleyDamage = 1;
+    this.tigerCharges = 0;
+    this.sealed = false;
+    this.formation = [];
+    this.nextVaultWave = 5;
+    this.vaultsBuilt = 0;
     this.tulips = [];
     this.tulipsSpawned = 0;
     this.reels = [];
@@ -175,7 +206,7 @@ export class Sim {
 
   // ------------------------------------------------------------------ aiming
   updatePreview() {
-    this.previewPath = computeTrajectoryPreview(this.launchX, this.aimAngle, this.blocks);
+    this.previewPath = computeTrajectoryPreview(this.launchX, this.aimAngle, this.blocks, MAX_PREVIEW_BOUNCES, LAUNCH_Y, this.tigerCharges > 0 ? 2 : 1);
     if (this.locks.length || this.loops.length || this.tulips.length) this.clipPreviewAtToys();
   }
 
@@ -255,6 +286,13 @@ export class Sim {
     this.turnFever = 0;
     this.hitCombo = 0;
     this.turn++;
+    this.volleyDamage = 1;
+    if (this.tigerCharges > 0) {
+      this.tigerCharges--;
+      this.volleyDamage = 2;
+      this.emit({ type: 'tigerVolley', damage: 2, charges: this.tigerCharges });
+      this.emit({ type: 'announce', slot: 'warrior', message: '🐯 TIGER TALISMAN — every hit this volley strikes twice!' });
+    }
     this.emit({ type: 'turnStart', balls: this.ballCount, angle: this.aimAngle, x: this.launchX });
     for (const L of this.locks) if (L.jailbreak && !L.spent && L.held > 0) this.releaseLock(L, true);
     this.loopsThisTurn = 0;
@@ -280,7 +318,10 @@ export class Sim {
    * `occupied` reports cells already taken in the target row (legacy checks the live board).
    */
   planWaveRow(wave: number, isInitial: boolean, rnd: Rng, occupied: (col: number) => boolean = () => false): RowPlan {
-    const baseHp = Math.max(2, Math.round(wave * 1.45 + (isInitial ? 0 : 2)));
+    const esc = this.escalation;
+    const baseHp = this.baseHp(wave, isInitial);
+    // escalation: 0 through the early eras, 1 once the Syndicate is at full strength
+    const ramp = esc ? this.ramp(wave) : 0;
     const pattern = wave % 4;
     const cells: RowPlanCell[] = [];
     let placedPickup = false;
@@ -291,10 +332,13 @@ export class Sim {
       if (pattern === 1 && (col === 0 || col === COLS - 1 || col === 4 || col === 5)) spawnChance = 0.85;
       if (pattern === 2 && col % 2 === 0) spawnChance = 0.82;
       if (pattern === 3 && (col >= 2 && col <= 7)) spawnChance = 0.78;
+      if (esc) spawnChance = Math.min(0.94, spawnChance + 0.16 * ramp);
 
       if (rnd() < spawnChance) {
-        const isTough = rnd() < 0.22;
-        const hp = Math.max(1, Math.round(baseHp * (isTough ? 1.65 : (0.75 + rnd() * 0.5))));
+        const isTough = rnd() < 0.22 + 0.12 * ramp;
+        let hp = Math.max(1, Math.round(baseHp * (isTough ? 1.65 : (0.75 + rnd() * 0.5))));
+        // elite tiles: the odd monster in the later eras
+        if (esc && wave >= 12 && rnd() < 0.04 + 0.08 * ramp) hp = Math.round(baseHp * 2.6);
         let special: BombKind | null = null;
         if (!placedBomb && rnd() < 0.13) {
           special = rnd() < 0.52 ? 'bomb_area' : 'bomb_row';
@@ -327,26 +371,102 @@ export class Sim {
     return { wave, cells };
   }
 
+  /** A wave's base tile HP (legacy formula, scaled up by escalation). */
+  baseHp(wave: number, isInitial = false) {
+    const legacy = Math.max(2, Math.round(wave * 1.45 + (isInitial ? 0 : 2)));
+    return this.escalation ? Math.max(2, Math.round((wave * 1.45 + (isInitial ? 0 : 2)) * this.hpScale(wave))) : legacy;
+  }
+
+  /** Escalation's HP multiplier: flat through the early eras, then a steepening climb. */
+  hpScale(wave: number) {
+    if (!this.escalation) return 1;
+    const w = Math.max(0, wave - ESC_FROM);
+    return 1 + this.escCurve[0] * w + this.escCurve[1] * w * w;
+  }
+
+  /** Escalation's density/toughness ramp: 0 until ESC_FROM, 1 thirty waves later. */
+  ramp(wave: number) { return Math.max(0, Math.min(1, (wave - ESC_FROM) / 30)); }
+
+  // ------------------------------------------------------------------ vaults (escalation)
+  /**
+   * Plan a vault: three rows that arrive one per turn, bottom wall first, so it stands on the board
+   * as a 3x3 of iron-bound tiles with a treasure in the middle. The edge walls (the only ways in)
+   * are the heaviest; the corners are lighter. The rest of each row is an ordinary wave row.
+   */
+  private planVault(wave: number): RowPlan[] {
+    const rnd = this.waveRng;
+    const id = ++this.vaultsBuilt;
+    const col = 1 + Math.floor(rnd() * (COLS - 2));
+    const treasure = this.pickTreasure(wave, rnd);
+    // the next one: every 5-7 waves at first, every 3-4 once the Syndicate is at full strength
+    const ramp = this.ramp(wave);
+    this.nextVaultWave = wave + 3 + Math.round(3 * (1 - ramp)) + Math.floor(rnd() * 2);
+    const rows: RowPlan[] = [];
+    for (let part = 0; part < 3; part++) {
+      const w = wave + part;
+      const plan = this.planWaveRow(w, false, rnd);
+      plan.cells = plan.cells.filter((c) => Math.abs(c.col - col) > 1);
+      const base = this.baseHp(w);
+      const wall = (c: number, mul: number): RowPlanCell => ({ col: c, kind: 'block', hp: Math.max(3, Math.round(base * mul)), special: null, armored: true, vault: id });
+      if (part === 1) {
+        plan.cells.push(wall(col - 1, VAULT_EDGE));
+        plan.cells.push(treasure === 'keg'
+          ? { col, kind: 'block', hp: 1, special: 'bomb_keg', vault: id }
+          : { col, kind: 'pickup', pickup: treasure, vault: id });
+        plan.cells.push(wall(col + 1, VAULT_EDGE));
+      } else {
+        plan.cells.push(wall(col - 1, VAULT_CORNER), wall(col, VAULT_EDGE), wall(col + 1, VAULT_CORNER));
+      }
+      plan.cells.sort((a, b) => a.col - b.col);
+      plan.vault = { id, col, part, treasure };
+      rows.push(plan);
+    }
+    return rows;
+  }
+
+  /** Chests matter most early (orbs are scarce); seals and kegs matter more as the pressure builds. */
+  private pickTreasure(wave: number, rnd: Rng): TreasureKind {
+    const r = this.ramp(wave);
+    const weights: Array<[TreasureKind, number]> = [['chest', 3 - 1.5 * r], ['keg', 2], ['thunder', 2], ['tiger', 1.6], ['seal', 1 + 1.6 * r]];
+    let x = rnd() * weights.reduce((t, [, w]) => t + w, 0);
+    for (const [k, w] of weights) { x -= w; if (x <= 0) return k; }
+    return 'chest';
+  }
+
   /** Put a planned row on the board (entity ids in plan order, as legacy assigned them). */
   private placeRow(plan: RowPlan, targetRow: number) {
     const rowY = TOP_OFFSET + targetRow * CELL;
     for (const c of plan.cells) {
       if (c.kind === 'block') {
         const hp = c.hp!;
-        this.blocks.push({
+        const b: Block = {
           id: this.nextEntityId++, col: c.col, row: targetRow,
           x: c.col * CELL, y: rowY, startY: rowY, targetY: rowY,
           hp, maxHp: c.sabotaged ? c.origHp! : hp, special: c.special ?? null,
-        });
+        };
+        if (c.armored) b.armored = true;
+        if (c.vault) b.vault = c.vault;
+        this.blocks.push(b);
       } else {
-        this.pickups.push(this.makePickup(c.col, targetRow, rowY, c.pickup!));
+        const p = this.makePickup(c.col, targetRow, rowY, c.pickup!);
+        if (c.vault) p.vault = c.vault;
+        this.pickups.push(p);
       }
+    }
+    const V = plan.vault;
+    if (V) {
+      this.emit({ type: 'vault', vault: V.id, col: V.col, part: V.part, treasure: V.treasure, wave: plan.wave });
+      if (V.part === 0) this.emit({ type: 'announce', slot: 'dragon', message: `🏯 SYNDICATE VAULT — iron walls rising round a ${TREASURE_NAMES[V.treasure]}. Break in!` });
     }
   }
 
   /** Plan the next turn's row now, from the intel stream, and tell the telegraph. */
   private planNext() {
-    this.nextPlan = this.planWaveRow(this.wave + 1, false, this.waveRng);
+    const w = this.wave + 1;
+    if (this.escalation && !this.formation.length && w >= this.nextVaultWave) this.formation = this.planVault(w);
+    const queued = this.formation.shift();
+    this.nextPlan = queued && queued.wave === w ? queued : this.planWaveRow(w, false, this.waveRng);
+    if (queued && queued.wave !== w) this.formation = [];
     this.emit({ type: 'intel', plan: this.nextPlan });
   }
 
@@ -730,6 +850,19 @@ export class Sim {
     return b;
   }
 
+  /** Build a finished vault on the board (debug scenarios and tests): a 3x3 ring round `treasure`. */
+  placeVault(col: number, row: number, treasure: import('./types').TreasureKind, base = this.baseHp(this.wave)): number {
+    const id = ++this.vaultsBuilt;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const b = this.placeBlock(col + dc, row + dr, Math.max(3, Math.round(base * (dr === 0 || dc === 0 ? VAULT_EDGE : VAULT_CORNER))));
+      b.armored = true; b.vault = id;
+    }
+    if (treasure === 'keg') { const k = this.placeBlock(col, row, 1, 'bomb_keg'); k.vault = id; }
+    else this.placePickup(col, row, treasure).vault = id;
+    return id;
+  }
+
   placePickup(col: number, row: number, kind: PickupKind): Pickup {
     const p = this.makePickup(col, row, TOP_OFFSET + row * CELL, kind);
     this.pickups.push(p);
@@ -769,22 +902,39 @@ export class Sim {
   }
 
   // ------------------------------------------------------------------ bombs
+  /** Bomb damage for the current wave (escalation scales it with the tiles it has to break). */
+  blastDamage() {
+    const legacy = Math.max(4, Math.ceil(this.wave * 1.8 + 4));
+    return this.escalation ? Math.max(4, Math.ceil((this.wave * 1.8 + 4) * this.hpScale(this.wave))) : legacy;
+  }
+
   detonateBomb(bomb: Block, chained = false) {
     const cx = bomb.x + CELL / 2;
     const cy = bomb.y + CELL / 2;
-    const blastDmg = Math.max(4, Math.ceil(this.wave * 1.8 + 4));
-    this.turnFever += 3;
+    const keg = bomb.special === 'bomb_keg';
+    const blastDmg = keg ? Math.ceil(this.blastDamage() * KEG_DMG) : this.blastDamage();
+    this.turnFever += keg ? 6 : 3;
     this.emit({ type: 'bomb', block: bomb.id, kind: bomb.special!, cx, cy, row: bomb.row, col: bomb.col, blastDmg, turnFever: this.turnFever, chained });
-    this.emit(bomb.special === 'bomb_row'
-      ? { type: 'announce', slot: 'dragon', message: '🐉 DRAGON ROW CLEAVE — TWIN SERPENTS UNLEASHED!' }
-      : { type: 'announce', slot: 'warrior', message: '💥 CELESTIAL DRAGON NOVA — 3×3 IMPERIAL BLAST!' });
+    if (keg) {
+      this.emit({ type: 'treasure', kind: 'keg', x: cx, y: cy, row: bomb.row, col: bomb.col });
+      this.emit({ type: 'announce', slot: 'warrior', message: '🧨 POWDER KEG — THE VAULT GOES UP IN A 5×5 BLAST!' });
+    } else {
+      this.emit(bomb.special === 'bomb_row'
+        ? { type: 'announce', slot: 'dragon', message: '🐉 DRAGON ROW CLEAVE — TWIN SERPENTS UNLEASHED!' }
+        : { type: 'announce', slot: 'warrior', message: '💥 CELESTIAL DRAGON NOVA — 3×3 IMPERIAL BLAST!' });
+    }
+    const reach = keg ? KEG_REACH : 1;
+    this.blast(blastDmg, (other) => bomb.special === 'bomb_row'
+      ? other.row === bomb.row
+      : Math.abs(other.col - bomb.col) <= reach && Math.abs(other.row - bomb.row) <= reach);
+  }
 
+  /** Damage every block `hit` selects; destroyed bombs chain. */
+  private blast(blastDmg: number, hit: (b: Block) => boolean) {
     const chainedBombs: Block[] = [];
     for (let i = this.blocks.length - 1; i >= 0; i--) {
       const other = this.blocks[i];
-      const inRow = bomb.special === 'bomb_row' && other.row === bomb.row;
-      const inArea = bomb.special === 'bomb_area' && Math.abs(other.col - bomb.col) <= 1 && Math.abs(other.row - bomb.row) <= 1;
-      if (!inRow && !inArea) continue;
+      if (!hit(other)) continue;
       other.hp -= blastDmg;
       this.score += blastDmg * 2;
       const destroyed = other.hp <= 0;
@@ -797,6 +947,40 @@ export class Sim {
     }
     this.checkMuseReveal(false);
     for (const cb of chainedBombs) this.detonateBomb(cb, true);
+  }
+
+  // ------------------------------------------------------------------ vault treasures
+  private claimTreasure(p: Pickup) {
+    const kind = p.kind as 'chest' | 'tiger' | 'seal' | 'thunder';
+    this.emit({ type: 'treasure', kind, x: p.x, y: p.y, row: p.row, col: p.col });
+    this.turnFever += 3;
+    this.score += 150;
+    switch (kind) {
+      case 'chest':
+        this.pendingExtraBalls += CHEST_ORBS;
+        this.emit({ type: 'floatText', x: p.x, y: p.y - 12, text: `+${CHEST_ORBS} ORBS`, color: '#fde047' });
+        this.emit({ type: 'announce', slot: 'maiden', message: `💰 WAR CHEST — ${CHEST_ORBS} MORE ORBS JOIN THE SQUADRON!` });
+        break;
+      case 'tiger':
+        this.tigerCharges++;
+        this.emit({ type: 'floatText', x: p.x, y: p.y - 12, text: 'NEXT VOLLEY ×2', color: '#fb923c' });
+        this.emit({ type: 'announce', slot: 'warrior', message: '🐯 TIGER TALISMAN — YOUR NEXT VOLLEY STRIKES TWICE AS HARD!' });
+        this.updatePreview();
+        break;
+      case 'seal':
+        this.sealed = true;
+        this.emit({ type: 'floatText', x: p.x, y: p.y - 12, text: 'SYNDICATE HALTED', color: '#6ee7b7' });
+        this.emit({ type: 'announce', slot: 'sage', message: '🟢 JADE SEAL — THE SYNDICATE CANNOT ADVANCE THIS TURN!' });
+        break;
+      case 'thunder': {
+        const blastDmg = this.blastDamage();
+        this.turnFever += 3;
+        this.emit({ type: 'thunder', x: p.x, y: p.y, row: p.row, col: p.col, blastDmg });
+        this.emit({ type: 'announce', slot: 'dragon', message: '⚡ THUNDER DRUM — LIGHTNING SPLITS THE ROW AND COLUMN!' });
+        this.blast(blastDmg, (b) => b.row === p.row || b.col === p.col);
+        break;
+      }
+    }
   }
 
   // ------------------------------------------------------------------ turn end
@@ -815,6 +999,16 @@ export class Sim {
     this.ballCount += this.pendingExtraBalls;
     this.pendingExtraBalls = 0;
     if (this.nextLaunchX !== null) this.launchX = Math.max(24, Math.min(LOGICAL_W - 24, this.nextLaunchX));
+
+    if (this.sealed) {
+      // Jade Seal: the Syndicate holds this turn. Nothing descends, no row arrives, the wave stands.
+      this.sealed = false;
+      this.emit({ type: 'sealHold', wave: this.wave });
+      for (const e of [...this.blocks, ...this.pickups, ...this.locks, ...this.loops, ...this.tulips]) { e.startY = e.y; e.targetY = e.y; }
+      this.phase = 'DESCENDING';
+      this.descendProgress = 0;
+      return;
+    }
 
     this.wave++;
     this.applyDynastyForWave(this.wave, true);
@@ -1037,6 +1231,14 @@ export class Sim {
               this.emit({ type: 'pickupHit', ball: ball.id, pickup: p.id, kind: p.kind, x: p.x, y: p.y, hits: p.hitsThisTurn,
                 bonus: p.hitsThisTurn === 1 ? bonus : 0, fwTier, turnFever: this.turnFever, speedBoost: ball.speedBoost });
               if (p.hitsThisTurn === 2) this.emit({ type: 'announce', slot: 'maiden', message: `🎆 PACHINKO FEVER ×${this.turnFever} — LOTUS SKYFIRE!` });
+            } else if (p.kind === 'chest' || p.kind === 'tiger' || p.kind === 'seal' || p.kind === 'thunder') {
+              this.emit({ type: 'pickupHit', ball: ball.id, pickup: p.id, kind: p.kind, x: p.x, y: p.y, hits: p.hitsThisTurn,
+                bonus: p.hitsThisTurn === 1 && p.kind === 'chest' ? CHEST_ORBS : 0, fwTier: fwTier + 2, turnFever: this.turnFever, speedBoost: ball.speedBoost });
+              if (p.hitsThisTurn === 1) this.claimTreasure(p);
+              else {
+                this.score += 25 * p.hitsThisTurn;
+                this.emit({ type: 'floatText', x: p.x, y: p.y - 10, text: `TREASURE ×${p.hitsThisTurn}!`, color: '#fde68a' });
+              }
             } else {
               const copies = p.kind === 'split3' ? 2 : 1;
               this.emit({ type: 'pickupHit', ball: ball.id, pickup: p.id, kind: p.kind, x: p.x, y: p.y, hits: p.hitsThisTurn,
@@ -1091,8 +1293,8 @@ export class Sim {
             }
 
             const hpBefore = b.hp;
-            b.hp -= 1;
-            this.score += 10;
+            b.hp -= this.volleyDamage;
+            this.score += 10 * this.volleyDamage;
             this.hitCombo++;
             const speed = Math.hypot(ball.vx, ball.vy);
             const cx = b.x + CELL / 2;
@@ -1153,11 +1355,13 @@ export class Sim {
       heroineIndex: this.heroineIndex, musesUnlocked: this.musesUnlocked, nextMuseBlockThreshold: this.nextMuseBlockThreshold,
       launchX: this.launchX, aimAngle: this.aimAngle, aimDeg: +((this.aimAngle * 180) / Math.PI).toFixed(2),
       activeBalls: this.balls.length, volleyRemaining: this.volleyRemaining, turnFever: this.turnFever,
-      blocks: this.blocks.map((b) => ({ id: b.id, col: b.col, row: b.row, hp: b.hp, maxHp: b.maxHp, special: b.special })),
+      blocks: this.blocks.map((b) => ({ id: b.id, col: b.col, row: b.row, hp: b.hp, maxHp: b.maxHp, special: b.special, armored: !!b.armored, vault: b.vault ?? 0 })),
       pickups: this.pickups.map((p) => ({ id: p.id, col: p.col, row: p.row, kind: p.kind, hits: p.hitsThisTurn })),
       locks: this.locks.map((L) => ({ id: L.id, col: L.col, row: L.row, held: L.held, spent: L.spent, jailbreak: L.jailbreak })),
       loops: this.loops.map((O) => ({ id: O.id, col: O.col, row: O.row })), clockHour: this.clockHour, riding: this.riding.length,
       intel: this.nextPlan, agents: this.agents,
+      escalation: this.escalation, volleyDamage: this.volleyDamage, tigerCharges: this.tigerCharges, sealed: this.sealed,
+      nextVaultWave: this.nextVaultWave, vaultsBuilt: this.vaultsBuilt, hpScale: +this.hpScale(this.wave).toFixed(3),
       tulips: this.tulips.map((T) => ({ id: T.id, col: T.col, row: T.row, open: T.open })),
       reels: this.reels.map((R) => ({ result: R.result, payout: R.payout, t: +R.t.toFixed(2), dur: R.dur })), reelFever: this.reelFever,
       preview: this.previewPath.map((p) => ({ x: +p.x.toFixed(2), y: +p.y.toFixed(2), b: p.bounce })),

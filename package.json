@@ -12,7 +12,8 @@
     "pw": "node tools/pwctl.mjs",
     "cast": "uv run -q --with pillow python tools/cast/organize.py",
     "parity": "node tools/parity/run.mjs --games 50 --turns 30 --speed 1 && node tools/parity/run.mjs --games 50 --turns 30 --speed 2 --seed 5000",
-    "music": "uv run -q --with numpy python tools/music/build.py"
+    "music": "uv run -q --with numpy python tools/music/build.py",
+    "balance": "vite-node tools/balance/bot.ts --"
   },
   "dependencies": {
     "wgpu-matrix": "^3.4.2"

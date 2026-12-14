@@ -43,8 +43,17 @@ const MATERIAL_SHELL: Record<string, [string, ShellType]> = {
 
 const PICKUP_COLORS: Record<PickupKind, string> = {
   plus1: '#34d399', plus2: '#f472b6', plus3: '#fbbf24', split2: '#22d3ee', split3: '#a78bfa',
+  chest: '#facc15', tiger: '#fb923c', seal: '#34d399', thunder: '#93c5fd',
 };
-const PICKUP_LABEL: Record<PickupKind, string> = { plus1: '+1', plus2: '+2', plus3: '+3', split2: '×2', split3: '×3' };
+const PICKUP_LABEL: Record<PickupKind, string> = {
+  plus1: '+1', plus2: '+2', plus3: '+3', split2: '×2', split3: '×3',
+  // vault treasures: gold 金, tiger 虎, seal 印, thunder 雷
+  chest: '金', tiger: '虎', seal: '印', thunder: '雷',
+};
+const isTreasure = (k: PickupKind) => k === 'chest' || k === 'tiger' || k === 'seal' || k === 'thunder';
+/** Tile effect code for the shader (extra.w): 1 row bomb, 2 area bomb, 3 powder keg, 4 iron-bound vault wall. */
+const tileFx = (special: string | null | undefined, armored?: boolean) =>
+  special === 'bomb_row' ? 1 : special === 'bomb_area' ? 2 : special === 'bomb_keg' ? 3 : armored ? 4 : 0;
 
 const m4 = mat4.create();
 const m4b = mat4.create();
@@ -76,7 +85,9 @@ export class SceneBuilder {
   lockVis = new Map<number, LockVis>();
   swallows: Swallow[] = [];
   trails = new Map<number, V3[]>();
-  beams: Array<{ kind: 'row' | 'area'; cx: number; cy: number; life: number; max: number }> = [];
+  beams: Array<{ kind: 'row' | 'area' | 'keg' | 'cross'; cx: number; cy: number; life: number; max: number }> = [];
+  /** Lightning from the Thunder Drum: jagged bolts from the sky (world space), fading. */
+  private bolts: Array<{ pts: V3[]; life: number; max: number }> = [];
   fever = 0;
   launcherKick = 0;
   homing: Homing[] = [];
@@ -114,6 +125,7 @@ export class SceneBuilder {
   lcdScreenFrac = 0.25;
   private lcdRect: [number, number, number, number] | null = null;
   private camRef: Camera | null = null;
+  private simRef: Sim | null = null;
   private lastSpin: LcdSpin | null = null;
   private sinceStop = 9;
   lcdCenter: V3 = [0, 0, 0];
@@ -341,7 +353,15 @@ export class SceneBuilder {
         const p = boardToWorld(e.cx, e.cy, 0.05);
         this.fx.light(p, [1.0, 0.45, 0.12], 1.0, 1.6, 0.7, 0, 0.18);
         this.fx.burstAt(p, 60, 1.6, PALETTES.dragon, 0.8, 0.007, 0.6, 1.4);
-        this.beams.push({ kind: e.kind === 'bomb_row' ? 'row' : 'area', cx: e.cx, cy: e.cy, life: 0.45, max: 0.45 });
+        this.beams.push({ kind: e.kind === 'bomb_row' ? 'row' : e.kind === 'bomb_keg' ? 'keg' : 'area', cx: e.cx, cy: e.cy, life: e.kind === 'bomb_keg' ? 0.7 : 0.45, max: e.kind === 'bomb_keg' ? 0.7 : 0.45 });
+        if (e.kind === 'bomb_keg') {
+          // the keg: a ring of bursts round the vault
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            this.fx.after(0.05 + k * 0.06, () => this.fx.launchShell(boardToLocal(e.cx + Math.cos(a) * 60, e.cy + Math.sin(a) * 60, 0.04), tier - 1, k % 2 ? 'gold' : 'dragon', 'crackle'));
+          }
+          this.fx.light(p, [1.0, 0.55, 0.2], 1.6, 2.2, 0.9, 0, 0.25);
+        }
         this.fever = Math.min(1, this.fever + 0.25);
         break;
       }
@@ -355,6 +375,55 @@ export class SceneBuilder {
         this.fever = Math.min(1, this.fever + 0.04);
         break;
       }
+      case 'treasure': {
+        const p = boardToWorld(e.x, e.y, 0.05);
+        const pal = e.kind === 'chest' ? 'gold' : e.kind === 'seal' ? 'jade' : e.kind === 'thunder' ? 'silver' : e.kind === 'tiger' ? 'imperial' : 'dragon';
+        const col = e.kind === 'keg' ? [1.0, 0.5, 0.15] : hexToLinear(PICKUP_COLORS[e.kind]);
+        this.fx.launchShell(boardToLocal(e.x, e.y, 0.04), 7, pal, e.kind === 'chest' ? 'glitter' : 'chrysanthemum');
+        this.fx.after(0.25, () => this.fx.launchShell(boardToLocal(e.x - 40, e.y, 0.04), 6, pal, 'ring'));
+        this.fx.after(0.4, () => this.fx.launchShell(boardToLocal(e.x + 40, e.y, 0.04), 6, pal, 'willow'));
+        this.fx.burstAt(p, 70, 1.4, PALETTES[pal], 0.8, 0.006, 0.7, 1.6);
+        this.fx.light(p, col as V3, 1.2, 1.6, 0.8, 0, 0.2);
+        this.fever = Math.min(1, this.fever + 0.3);
+        break;
+      }
+      case 'thunder': {
+        this.beams.push({ kind: 'cross', cx: e.x, cy: e.y, life: 0.6, max: 0.6 });
+        // three jagged bolts out of the sky onto the drum
+        for (let k = 0; k < 3; k++) {
+          const end = boardToWorld(e.x, e.y, 0.03);
+          const pts: V3[] = [];
+          const n = 10;
+          for (let j = 0; j <= n; j++) {
+            const u = j / n;
+            const jit = j === n ? 0 : 0.05 * (1 - u * 0.6);
+            pts.push([end[0] + (Math.random() - 0.5) * jit + (1 - u) * (k - 1) * 0.12, end[1] + (1 - u) * 1.1, end[2] + (Math.random() - 0.5) * jit + (1 - u) * 0.1]);
+          }
+          this.bolts.push({ pts, life: 0.32 + k * 0.08, max: 0.32 + k * 0.08 });
+        }
+        const p = boardToWorld(e.x, e.y, 0.05);
+        this.fx.light(p, [0.6, 0.8, 1.0], 2.2, 2.6, 0.5, 0, 0.3);
+        this.fx.burstAt(p, 80, 1.8, PALETTES.silver, 0.8, 0.006, 0.6, 1.6);
+        for (let k = 1; k <= 3; k++) {
+          this.fx.after(k * 0.07, () => {
+            for (const [dx, dy] of [[k, 0], [-k, 0], [0, k], [0, -k]]) {
+              const x = e.x + dx * CELL, y = e.y + dy * CELL;
+              if (x > 0 && x < 440 && y > 0 && y < 590) this.fx.burstAt(boardToWorld(x, y, 0.04), 14, 0.7, PALETTES.mystic, 0.5, 0.004, 0.5, 1.5);
+            }
+          });
+        }
+        this.fever = Math.min(1, this.fever + 0.3);
+        break;
+      }
+      case 'sealHold': {
+        // the Syndicate's ranks freeze: a jade shimmer across the board
+        for (let k = 0; k < 5; k++) this.fx.after(k * 0.08, () => this.fx.launchShell(boardToLocal(44 + k * 88, 120 + (k % 2) * 60, 0.04), 4, 'jade', 'ring'));
+        this.fx.light(boardToWorld(220, 200, 0.2), [0.3, 1.0, 0.6], 1.2, 2.5, 1.0, 0, 0.2);
+        break;
+      }
+      case 'tigerVolley':
+        this.fx.light(boardToWorld(this.simRef?.launchX ?? 220, 560, 0.08), [1.0, 0.45, 0.1], 1.0, 1.2, 0.8, 0, 0.15);
+        break;
       case 'lockSpawn': {
         const p = boardToWorld(e.x, e.y, 0.04);
         this.fx.burstAt(p, 18, 0.6, PALETTES.jade, 0.5, 0.004, 0.6, 1.6);
@@ -445,6 +514,7 @@ export class SceneBuilder {
   // ------------------------------------------------------------------ frame
   build(sim: Sim, alpha: number, time: number, dt: number, cam: Camera): FrameScene {
     this.camRef = cam;
+    this.simRef = sim;
     const sc = this.scene;
     sc.boxes.reset(); sc.spheres.reset(); sc.cylinders.reset(); sc.octas.reset();
     sc.glyphs.reset(); sc.fx.reset(); sc.lights.reset();
@@ -479,18 +549,23 @@ export class SceneBuilder {
       v.flash = Math.max(0, v.flash - dt * 5);
       v.h += (targetH - v.h) * Math.min(1, dt * 10);
       if (b.row > maxRow) maxRow = b.row;
-      const mat = blockMaterial(b.maxHp, b.special);
+      const mat = blockMaterial(b.maxHp, b.special, b.armored);
       const col = hexToLinear(mat.color);
       const danger = Math.max(0, Math.min(1, (b.row - (DANGER_ROW - 4)) / 3));
       const local: V3 = [(b.x + CELL / 2 - 220) * S + v.ox, v.h / 2, (b.y + CELL / 2 - 590) * S + v.oz];
       tableModel(m4, local, [BLOCK_W, v.h, BLOCK_W], 0, v.oz * 6, -v.ox * 6);
-      pushInst(sc.boxes, m4, [col[0], col[1], col[2], 1], [mat.metal, mat.rough, 0, 1], [BLOCK_W, v.h, BLOCK_W, motifFor(mat.name, b.special)],
-        [1 - b.hp / b.maxHp, danger, v.flash, b.special ? (b.special === 'bomb_row' ? 1 : 2) : 0]);
+      pushInst(sc.boxes, m4, [col[0], col[1], col[2], 1], [mat.metal, mat.rough, 0, 1], [BLOCK_W, v.h, BLOCK_W, motifFor(mat.name, b.special, b.armored)],
+        [1 - b.hp / b.maxHp, danger, v.flash, tileFx(b.special, b.armored)]);
       // HP numeral billboard
       // HP painted in ink on the tile face (deep vermilion when the tile nears the danger line)
       const face = localToWorld([local[0], v.h + 0.008, local[2] + 0.008]);
-      const ink = danger > 0 ? [0.55 + danger * 0.3, 0.05, 0.03] : [0.07, 0.05, 0.045];
-      this.text(String(b.hp), face, b.hp >= 100 ? 0.05 : 0.062, ink, danger * 0.6, true);
+      if (b.armored) {
+        // vault wall: gold numerals on the gunmetal face (red-gold as it nears the line)
+        this.text(String(b.hp), face, b.hp >= 100 ? 0.05 : 0.062, [1.0, 0.78 - danger * 0.4, 0.38 - danger * 0.2], 0.25 + danger * 0.5);
+      } else if (b.special !== 'bomb_keg') {
+        const ink = danger > 0 ? [0.55 + danger * 0.3, 0.05, 0.03] : [0.07, 0.05, 0.045];
+        this.text(String(b.hp), face, b.hp >= 100 ? 0.05 : 0.062, ink, danger * 0.6, true);
+      }
     }
     for (const id of this.blockVis.keys()) if (!live.has(id)) this.blockVis.delete(id);
     sc.danger = Math.max(0, Math.min(1, (maxRow - (DANGER_ROW - 5)) / 4));
@@ -510,6 +585,7 @@ export class SceneBuilder {
       const col = hexToLinear(PICKUP_COLORS[p.kind]);
       const hit = p.hitsThisTurn > 0 ? 1 : 0;
       const bob = Math.sin(time * 2.2 + p.id) * 0.004;
+      if (isTreasure(p.kind)) { this.drawTreasure(p.kind, p.x, p.y, v.spin, v.pulse, hit, time, bob); continue; }
       if (p.kind.startsWith('split')) {
         const s = 0.015 * (1 + v.pulse * 0.4);
         const l: V3 = [(p.x - 220) * S, 0.03 + bob, (p.y - 590) * S];
@@ -615,7 +691,8 @@ export class SceneBuilder {
       const x = b.px + (b.x - b.px) * alpha, y = b.py + (b.y - b.py) * alpha;
       const local: V3 = [(x - 220) * S, BALL_RM, (y - 590) * S];
       tableModel(m4, local, [BALL_RM, BALL_RM, BALL_RM]);
-      const heat = Math.max(0, (b.speedBoost - 1) / 0.48);
+      // a Tiger Talisman volley runs red-hot
+      const heat = Math.max(sim.volleyDamage > 1 ? 0.85 : 0, (b.speedBoost - 1) / 0.48);
       pushInst(sc.spheres, m4, [0.95, 0.93, 0.9, 1], [1, 0.07, 0, 2], [BALL_RM, BALL_RM, BALL_RM], [heat, 0, 0, 0]);
       const wp = localToWorld(local);
       let tr = this.trails.get(b.id);
@@ -710,9 +787,24 @@ export class SceneBuilder {
       const f = bm.life / bm.max;
       if (bm.kind === 'row') {
         this.flatSegment(boardToLocal(0, bm.cy, 0.02), boardToLocal(440, bm.cy, 0.02), 0.05 * f + 0.01, [4, 2.2, 0.6], f, 0, 1);
+      } else if (bm.kind === 'cross') {
+        const w = 0.05 * f + 0.012, c: [number, number, number] = [1.6, 2.4, 5];
+        this.flatSegment(boardToLocal(0, bm.cy, 0.02), boardToLocal(440, bm.cy, 0.02), w, c, f, 0, 1);
+        this.flatSegment(boardToLocal(bm.cx, 0, 0.02), boardToLocal(bm.cx, 590, 0.02), w, c, f, 0, 1);
       } else {
-        this.flatQuad(boardToLocal(bm.cx, bm.cy, 0.02), CELL * 3.8 * S * (1.2 - f * 0.6), [4, 1.2, 0.4], f, 2);
+        const big = bm.kind === 'keg' ? 5.8 : 3.8;
+        this.flatQuad(boardToLocal(bm.cx, bm.cy, 0.02), CELL * big * S * (1.2 - f * 0.6), [4, 1.2, 0.4], f, 2);
       }
+    }
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const B = this.bolts[i];
+      B.life -= dt;
+      if (B.life <= 0) { this.bolts.splice(i, 1); continue; }
+      const f = B.life / B.max;
+      // flicker: lightning strobes rather than fades
+      const fl = f * (0.55 + 0.45 * Math.sin(time * 90 + i));
+      this.ribbon(B.pts, 0.006 + 0.01 * f, [3, 3.6, 6], fl, cam);
+      this.pushLight(B.pts[Math.floor(B.pts.length / 2)], [0.6, 0.75, 1.0], 0.8 * fl, 1.5, 0, 0.2);
     }
 
     // ---- shells (particles themselves are simulated and drawn on the GPU)
@@ -1002,20 +1094,23 @@ export class SceneBuilder {
         mat4.translation(c, m4);
         mat4.rotateX(m4, ang, m4);
         mat4.scale(m4, [TW, TD, TH], m4);
-        const mat = blockMaterial(cell.hp!, cell.special ?? null);
+        const mat = blockMaterial(cell.hp!, cell.special ?? null, cell.armored);
         const col3 = hexToLinear(mat.color);
-        const base = Math.max(2, Math.round(plan!.wave * 1.45 + 2));
+        const base = this.simRef ? this.simRef.baseHp(plan!.wave) : Math.max(2, Math.round(plan!.wave * 1.45 + 2));
         const threat = cell.hp! >= base * 1.5 || cell.special ? 0.55 + 0.45 * Math.sin(time * 5 + col) ** 2 : 0;
         // with an agent in hand, every tile that can still be sabotaged breathes a cold light
         const target = this.sabotageReady && !cell.sabotaged ? 0.25 + 0.25 * Math.sin(time * 4 + col * 0.7) : 0;
         const flash = Math.max(this.sabFlash[col], target);
         const crack = cell.sabotaged ? 1 - cell.hp! / cell.origHp! : 0;
-        pushInst(sc.boxes, m4, [col3[0], col3[1], col3[2], 1], [mat.metal, mat.rough, 0, 1], [TW, TD, TH, motifFor(mat.name, cell.special ?? null)],
-          [crack, threat, flash, cell.special ? (cell.special === 'bomb_row' ? 1 : 2) : 0]);
+        pushInst(sc.boxes, m4, [col3[0], col3[1], col3[2], 1], [mat.metal, mat.rough, 0, 1], [TW, TD, TH, motifFor(mat.name, cell.special ?? null, cell.armored)],
+          [crack, threat, flash, tileFx(cell.special, cell.armored)]);
         if (ang > 1.1) {
           const f: V3 = [c[0] + faceN[0] * (TD / 2 + 0.003), c[1] + faceN[1] * (TD / 2 + 0.003), c[2] + faceN[2] * (TD / 2 + 0.003)];
-          const ink = cell.sabotaged ? [0.05, 0.35, 0.6] : threat > 0 ? [0.75, 0.06, 0.04] : [0.07, 0.05, 0.045];
-          this.text(String(cell.hp), f, cell.hp! >= 100 ? 0.03 : 0.036, ink, threat * 0.5, true);
+          if (cell.armored) this.text(String(cell.hp), f, cell.hp! >= 100 ? 0.03 : 0.036, cell.sabotaged ? [0.5, 0.85, 1.0] : [1.0, 0.8, 0.4], 0.3);
+          else if (cell.special !== 'bomb_keg') {
+            const ink = cell.sabotaged ? [0.05, 0.35, 0.6] : threat > 0 ? [0.75, 0.06, 0.04] : [0.07, 0.05, 0.045];
+            this.text(String(cell.hp), f, cell.hp! >= 100 ? 0.03 : 0.036, ink, threat * 0.5, true);
+          }
         }
       } else {
         const k = cell.pickup!;
@@ -1103,6 +1198,49 @@ export class SceneBuilder {
     L.data[o] = p[0]; L.data[o + 1] = p[1]; L.data[o + 2] = p[2]; L.data[o + 3] = radius;
     L.data[o + 4] = c[0]; L.data[o + 5] = c[1]; L.data[o + 6] = c[2]; L.data[o + 7] = intensity;
     L.data[o + 8] = haze; L.data[o + 9] = src; L.data[o + 10] = 0; L.data[o + 11] = 0;
+  }
+
+  /** A vault treasure on the board: its own token, a beckoning halo and its seal character. */
+  private drawTreasure(kind: PickupKind, x: number, y: number, spin: number, pulse: number, hit: number, time: number, bob: number) {
+    const sc = this.scene;
+    const col = hexToLinear(PICKUP_COLORS[kind]);
+    const lx = (x - 220) * S, lz = (y - 590) * S;
+    const beat = 0.5 + 0.5 * Math.sin(time * 3.2 + x);
+    const gold = hexToLinear('#e0b050');
+    let top = 0.05;
+    if (kind === 'chest') {
+      // a lacquered strongbox with a gold lid
+      tableModel(m4, [lx, 0.02 + bob, lz], [0.07, 0.04, 0.052], spin * 0.25);
+      pushInst(sc.boxes, m4, [0.4, 0.05, 0.04, 1], [0, 0.3, 0, 0], [0.07, 0.04, 0.052, 0], [0, 0, 0, 0]);
+      tableModel(m4, [lx, 0.045 + bob, lz], [0.076, 0.014, 0.058], spin * 0.25);
+      pushInst(sc.boxes, m4, [gold[0], gold[1], gold[2], 1], [1, 0.22, 0, 0], [0.076, 0.014, 0.058, 0], [0, 0, 0, 0]);
+      top = 0.08;
+    } else if (kind === 'tiger') {
+      // an orange-and-black talisman disc standing on edge, turning
+      tableModel(m4, [lx, 0.045 + bob, lz], [0.08, 0.016, 0.08], 0, 1.0, 0.25 * Math.sin(time * 1.7 + x));
+      pushInst(sc.cylinders, m4, [col[0], col[1], col[2], 1], [0, 0.25, 0, 3], [0.08, 0.016, 0.08], [0.6 + pulse + hit * 0.5, 0, 0, 0]);
+      top = 0.1;
+    } else if (kind === 'seal') {
+      // a carved jade seal: a cube with a knob
+      tableModel(m4, [lx, 0.028 + bob, lz], [0.054, 0.054, 0.054], spin * 0.3);
+      pushInst(sc.boxes, m4, [col[0], col[1], col[2], 1], [0, 0.3, 0, 8], [0.054, 0.054, 0.054, 0], [0.5 + beat * 0.3, pulse, 0, 1]);
+      tableModel(m4, [lx, 0.064 + bob, lz], [0.024, 0.024, 0.024]);
+      pushInst(sc.spheres, m4, [col[0], col[1], col[2], 1], [0, 0.3, 0, 8], [0.024, 0.024, 0.024], [0.6, pulse, 0, 2]);
+      top = 0.095;
+    } else {
+      // a red war drum with gold rims
+      tableModel(m4, [lx, 0.028 + bob, lz], [0.074, 0.05, 0.074]);
+      pushInst(sc.cylinders, m4, [0.6, 0.04, 0.03, 1], [0, 0.32, 0, 0], [0.074, 0.05, 0.074], [0, 0, 0, 0]);
+      for (const h of [0.005, 0.028]) {
+        tableModel(m4, [lx, h + bob, lz], [0.08, 0.007, 0.08]);
+        pushInst(sc.cylinders, m4, [gold[0], gold[1], gold[2], 1], [1, 0.25, 0, 0], [0.08, 0.007, 0.08], [0, 0, 0, 0]);
+      }
+      top = 0.09;
+    }
+    const halo = 0.55 + 0.45 * beat + pulse;
+    this.glow(localToWorld([lx, 0.004, lz]), 0.11, [col[0] * 0.9, col[1] * 0.9, col[2] * 0.9], halo);
+    this.pushLight(localToWorld([lx, 0.12, lz]), col, 0.04 + 0.03 * beat + pulse * 0.2, 0.22, 0, 0.08);
+    this.text(PICKUP_LABEL[kind], localToWorld([lx, top + bob, lz]), 0.06, [1.0, 0.92, 0.7], 0.45);
   }
 
   /** Overlay text; `ink` draws dark numerals with a pale rim (for tile faces). */

@@ -225,12 +225,15 @@ struct VOut {
     // painted into the face. extra: x damage 0..1, y danger 0..1, z hit flash, w bomb kind; scale.w = motif.
     let face = smoothstep(-0.17, -0.11, lp.y);
     let grain = fbm(lp.xz * 5.0 + vec2f(lp.y * 2.5, i.color.g * 7.0));
-    let ivory = vec3f(0.80, 0.73, 0.56) * (0.88 + 0.2 * grain);
+    // vault walls (extra.w = 4) have a hammered gunmetal face instead of bone
+    let iron = step(3.5, i.extra.w);
+    let ham = fbm(lp.xz * 16.0 + lp.y * 9.0);
+    let ivory = mix(vec3f(0.80, 0.73, 0.56) * (0.88 + 0.2 * grain), vec3f(0.11, 0.105, 0.1) * (0.7 + 0.6 * ham), iron);
     let veins = fbm(lp.xz * 7.0 + lp.y * 3.0 + vec2f(i.extra.w * 3.1, i.color.r * 9.0));
     let back = i.color.rgb * (0.7 + 0.6 * veins);
     albedo = mix(back, ivory, face);
-    rough = mix(rough, 0.3, face);
-    metal = metal * (1.0 - face);
+    rough = mix(rough, mix(0.3, 0.34 + 0.2 * ham, iron), face);
+    metal = mix(metal * (1.0 - face), 0.9, iron * face);
     // the dark glue seam between the two layers
     albedo *= 1.0 - 0.65 * (1.0 - smoothstep(0.0, 0.02, abs(lp.y + 0.14)));
     // painted, engraved motif on the face
@@ -245,8 +248,8 @@ struct VOut {
     // Menacing danger: molten glow through the cracks + pulse
     let pulse = 0.55 + 0.45 * sin(t * 6.0 + lp.x * 3.0);
     emis += vec3f(1.0, 0.12, 0.04) * i.extra.y * (0.25 * pulse + crack * 3.0 * pulse);
-    // Bombs: the painted character (中 / 東) glows like a paper lantern
-    if (i.extra.w > 0.5) {
+    // Bombs: the painted character (中 / 東 / 爆) glows like a paper lantern
+    if (i.extra.w > 0.5 && i.extra.w < 3.5) {
       let ink = mo.rgb / max(mo.a, 1e-3);
       emis += (ink * 3.0 + vec3f(0.9, 0.35, 0.08)) * mo.a * (1.6 + 1.2 * sin(t * 5.0));
     }

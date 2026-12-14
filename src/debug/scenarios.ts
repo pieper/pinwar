@@ -97,6 +97,26 @@ export const SCENARIOS: Record<string, (sim: Sim) => void> = {
     sim.setAim(-Math.PI / 2 - 0.35);
   },
 
+  /** Two Syndicate vaults: a Thunder Drum behind iron in the centre, a Powder Keg to the right. */
+  vaults: (sim) => {
+    sim.clearBoard();
+    sim.wave = 12;
+    sim.ballCount = 24;
+    for (let c = 0; c < 10; c++) if (c < 2 || c > 8) sim.placeBlock(c, 3, 10 + c);
+    sim.placeVault(4, 3, 'thunder');
+    sim.placeVault(7, 6, 'keg');
+    for (let c = 0; c < 3; c++) sim.placeBlock(c, 6, 14);
+    sim.setAim(-Math.PI / 2 - 0.05);
+  },
+  /** The four treasure pickups in the open, one straight-up shot from each column's lane. */
+  treasures: (sim) => {
+    sim.clearBoard();
+    sim.wave = 10;
+    sim.ballCount = 12;
+    (['chest', 'tiger', 'seal', 'thunder'] as const).forEach((k, i) => sim.placePickup(1 + i * 2 + (i > 1 ? 1 : 0), 5, k));
+    for (let c = 0; c < 10; c++) sim.placeBlock(c, 2, 12);
+    sim.setAim(-Math.PI / 2);
+  },
   /** One block per HP level along a row: verifies mass -> pitch/wobble (audio + visual). */
   'mass-ladder': (sim) => {
     sim.clearBoard();

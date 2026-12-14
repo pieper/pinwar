@@ -143,14 +143,17 @@ describe('Syndicate intel', () => {
       for (let turn = 0; turn < 12 && s.phase !== 'GAMEOVER'; turn++) {
         const plan = JSON.parse(JSON.stringify(s.nextPlan));
         expect(plan.wave).toBe(s.wave + 1);
+        const waveBefore = s.wave;
         s.setAim(-Math.PI + 0.14 + next() * (Math.PI - 0.28));
         s.fireVolley();
         let t = 0;
         while (s.phase === 'SHOOTING' || s.phase === 'DESCENDING') { s.update(1 / 60); if (++t > 60 * 240) throw new Error('turn never ended'); }
         if ((s.phase as string) === 'GAMEOVER') break;
+        if (s.wave === waveBefore) continue; // a Jade Seal held the Syndicate: no row arrived
+        const tag = (o: any, x: { armored?: boolean; vault?: number }) => { if (x.armored) o.armored = true; if (x.vault) o.vault = x.vault; return o; };
         const row0 = [
-          ...s.blocks.filter((b) => b.row === 0).map((b) => ({ col: b.col, kind: 'block', hp: b.maxHp, special: b.special })),
-          ...s.pickups.filter((p) => p.row === 0).map((p) => ({ col: p.col, kind: 'pickup', pickup: p.kind })),
+          ...s.blocks.filter((b) => b.row === 0).map((b) => tag({ col: b.col, kind: 'block', hp: b.maxHp, special: b.special }, b)),
+          ...s.pickups.filter((p) => p.row === 0).map((p) => tag({ col: p.col, kind: 'pickup', pickup: p.kind }, p)),
         ].sort((a, b) => a.col - b.col);
         const want = [...plan.cells].sort((a: any, b: any) => a.col - b.col);
         expect(row0).toEqual(want);

@@ -77,6 +77,7 @@ async function run() {
     s.splitLineage = false; // legacy children remember only their own splitter
     s.toys = false; // nor pinball toys
     s.intel = false; // legacy draws each row from the shared stream at spawn time
+    s.escalation = false; // nor difficulty escalation or vaults
     s.speedMult = SPEED;
     s.reset();
     const drv = mulberry32(seed ^ 0x9e3779b9);

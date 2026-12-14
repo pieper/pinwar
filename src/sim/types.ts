@@ -1,6 +1,15 @@
 export type Phase = 'AIMING' | 'SHOOTING' | 'DESCENDING' | 'GAMEOVER';
-export type BombKind = 'bomb_area' | 'bomb_row';
-export type PickupKind = 'plus1' | 'plus2' | 'plus3' | 'split2' | 'split3';
+/** bomb_keg: a vault's powder keg (5x5 blast). */
+export type BombKind = 'bomb_area' | 'bomb_row' | 'bomb_keg';
+/**
+ * Treasures sit inside Syndicate vaults (escalation): chest +5 orbs, tiger = the next volley hits for
+ * double, seal = the Syndicate skips its next advance, thunder = lightning down the drum's row and
+ * column. (The fifth treasure, the powder keg, is a block: special 'bomb_keg'.)
+ */
+export type TreasurePickup = 'chest' | 'tiger' | 'seal' | 'thunder';
+export type TreasureKind = TreasurePickup | 'keg';
+export type PickupKind = 'plus1' | 'plus2' | 'plus3' | 'split2' | 'split3' | TreasurePickup;
+export const TREASURE_PICKUPS: readonly PickupKind[] = ['chest', 'tiger', 'seal', 'thunder'];
 
 export interface Block {
   id: number;
@@ -13,6 +22,10 @@ export interface Block {
   hp: number;
   maxHp: number;
   special: BombKind | null;
+  /** Iron-bound wall of a Syndicate vault (escalation). */
+  armored?: boolean;
+  /** The vault this block belongs to (walls and keg). */
+  vault?: number;
 }
 
 export interface Pickup {
@@ -25,6 +38,8 @@ export interface Pickup {
   targetY: number;
   kind: PickupKind;
   hitsThisTurn: number;
+  /** The vault this treasure sits in. */
+  vault?: number;
 }
 
 /**
@@ -57,9 +72,15 @@ export interface RowPlanCell {
   col: number; kind: 'block' | 'pickup'; hp?: number; special?: BombKind | null; pickup?: PickupKind;
   /** An agent got to this tile before it shipped: hp halved, fuse pulled; origHp is what it was. */
   sabotaged?: boolean; origHp?: number;
+  /** Part of a vault: iron-bound walls round a treasure. */
+  armored?: boolean; vault?: number;
 }
 /** A wave row decided before it arrives (Syndicate intel shows it one turn ahead). */
-export interface RowPlan { wave: number; cells: RowPlanCell[] }
+export interface RowPlan {
+  wave: number; cells: RowPlanCell[];
+  /** This row carries part of a vault: 0 = its bottom wall, 1 = the treasure row, 2 = the top wall. */
+  vault?: { id: number; col: number; part: number; treasure: TreasureKind };
+}
 
 /** Golden Tulip start pocket (pachinko): a ball that drops in starts a jackpot-reel spin. */
 export interface Tulip {
@@ -149,6 +170,11 @@ export type SimEvent =
   | { type: 'tulipCapture'; ball: number; tulip: number; x: number; y: number; hold: number; queued: boolean; speed: number }
   | { type: 'reelStart'; spin: number; result: [number, number, number]; reach: boolean; payout: ReelPayout | null; dur: number; hold: number; fever: boolean }
   | { type: 'reelStop'; spin: number; result: [number, number, number]; payout: ReelPayout | null; hold: number; feverSpins: number }
+  | { type: 'vault'; vault: number; col: number; part: number; treasure: TreasureKind; wave: number }
+  | { type: 'treasure'; kind: TreasureKind; x: number; y: number; row: number; col: number }
+  | { type: 'thunder'; x: number; y: number; row: number; col: number; blastDmg: number }
+  | { type: 'tigerVolley'; damage: number; charges: number }
+  | { type: 'sealHold'; wave: number }
   | { type: 'descendDone' }
   | { type: 'dynasty'; index: number; announce: boolean }
   | { type: 'museReveal'; kind: 'princess' | 'heroine'; index: number; forced: boolean }

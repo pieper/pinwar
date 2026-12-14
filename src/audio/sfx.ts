@@ -505,6 +505,90 @@ export class Sfx {
     audio.log({ t, type: 'dragonRoar', pos, f0: 145 });
   }
 
+  // ------------------------------------------------------------------ vault treasures (escalation)
+  /** A spatial noise burst through a filter (thunder, stone, coins). */
+  private noiseHit(pos: V3, type: BiquadFilterType, freq: number, q: number, gain: number, attack: number, decay: number, when = 0, wet = 0.3) {
+    const c = audio.ctx!, t0 = c.currentTime + when;
+    const v = audio.spatial(pos, { gain: 1.6, wet, important: true });
+    const n = c.createBufferSource(); n.buffer = audio.noise; n.loop = true;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(gain, t0 + attack); g.gain.exponentialRampToValueAtTime(0.0004, t0 + attack + decay);
+    n.connect(f); f.connect(g); g.connect(v.input);
+    n.start(t0, Math.random() * 1.2); n.stop(t0 + attack + decay + 0.05);
+    v.release(t0 + attack + decay + 0.4);
+    return f;
+  }
+
+  /** Breaking into a vault: each treasure has its own voice, over a gong that follows the music's key. */
+  treasure(pos: V3, kind: string) {
+    if (!this.ok()) return;
+    const c = audio.ctx!, now = c.currentTime;
+    // the gong under every treasure
+    const gong = harmony.note(0, 2);
+    for (const [mul, amp, dec] of [[1, 0.12, 3.2], [1.48, 0.05, 2.2], [2.27, 0.04, 1.6], [3.1, 0.025, 1.0]] as const) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(gong * mul * 1.02, now); o.frequency.exponentialRampToValueAtTime(gong * mul, now + 0.4);
+      g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(amp, now + 0.02); g.gain.exponentialRampToValueAtTime(0.0003, now + dec);
+      const v = audio.spatial(pos, { gain: 1.3, wet: 0.55 });
+      o.connect(g); g.connect(v.input); o.start(now); o.stop(now + dec + 0.05); v.release(now + dec + 0.5);
+    }
+    if (kind === 'chest') {
+      // a spill of coins: bright pings climbing the scale
+      for (let k = 0; k < 10; k++) {
+        const f = harmony.note(k % 5 + 5, 5 + Math.floor(k / 5));
+        this.tone(pos, f, 0.22, 'sine', 0.05, f * 1.003, 0.05 + k * 0.045 + Math.random() * 0.02);
+      }
+      this.noiseHit(pos, 'highpass', 5200, 0.7, 0.05, 0.005, 0.5, 0.05);
+    } else if (kind === 'tiger') {
+      // a growl: a low sawtooth through a throaty band, shaken
+      const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(92, now); o.frequency.exponentialRampToValueAtTime(64, now + 0.9);
+      f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 2.2;
+      lfo.frequency.value = 23; lg.gain.value = 0.05; lfo.connect(lg); lg.connect(g.gain);
+      g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.11, now + 0.08); g.gain.exponentialRampToValueAtTime(0.0005, now + 1.0);
+      const v = audio.spatial(pos, { gain: 1.6, wet: 0.3, important: true });
+      o.connect(f); f.connect(g); g.connect(v.input);
+      o.start(now); lfo.start(now); o.stop(now + 1.05); lfo.stop(now + 1.05); v.release(now + 1.5);
+    } else if (kind === 'seal') {
+      // the seal stamps down: a stone thud, then two jade chimes
+      this.tone(pos, 72, 0.3, 'sine', 0.16, 44);
+      this.noiseHit(pos, 'lowpass', 600, 0.8, 0.09, 0.003, 0.18);
+      this.tone(pos, harmony.note(4, 5), 0.9, 'sine', 0.06, null, 0.12);
+      this.tone(pos, harmony.note(2, 6), 1.1, 'sine', 0.045, null, 0.26);
+    }
+    audio.log({ t: now, type: 'treasure', pos, kind });
+  }
+
+  /** The Thunder Drum: a crack overhead, then a long rolling rumble across the board. */
+  thunder(pos: V3) {
+    if (!this.ok()) return;
+    const now = audio.ctx!.currentTime;
+    const sky: V3 = [pos[0], pos[1] + 0.8, pos[2]];
+    this.noiseHit(sky, 'highpass', 1800, 0.6, 0.26, 0.002, 0.16);
+    this.noiseHit(sky, 'bandpass', 900, 0.9, 0.18, 0.004, 0.35, 0.02);
+    const f = this.noiseHit(pos, 'lowpass', 260, 0.7, 0.22, 0.05, 2.6, 0.06, 0.6);
+    f.frequency.setValueAtTime(260, now + 0.06); f.frequency.exponentialRampToValueAtTime(90, now + 2.6);
+    this.tone(pos, 55, 1.6, 'sine', 0.12, 38, 0.05);
+    audio.log({ t: now, type: 'thunder', pos });
+  }
+
+  /** The Jade Seal holds the line: the Syndicate's advance grinds to a stop. */
+  sealHold() {
+    if (!this.ok()) return;
+    const now = audio.ctx!.currentTime;
+    [0, 2, 4].forEach((deg, i) => this.tone(null, harmony.note(deg, 4), 1.2, 'sine', 0.06, null, i * 0.12));
+    audio.log({ t: now, type: 'sealHold' });
+  }
+
+  /** A Tiger Talisman volley: a brass snarl as the squadron launches. */
+  tigerVolley(pos: V3) {
+    if (!this.ok()) return;
+    this.tone(pos, 110, 0.5, 'sawtooth', 0.07, 82);
+    this.tone(pos, 165, 0.45, 'square', 0.03, 123);
+    audio.log({ t: audio.ctx!.currentTime, type: 'tigerVolley', pos });
+  }
+
   // ------------------------------------------------------------------ Jade Dragon lock
   /** A ball drops into the dragon's mouth: brass latch, jade body thump, and a rising bell per ball held. */
   lockClunk(pos: V3, held: number, capacity: number) {
