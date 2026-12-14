@@ -9,6 +9,9 @@ import { FloatList, newScene, type FrameScene } from './renderer';
 import { MAX_LIGHTS } from './shaders';
 import { glyphIndex, ATLAS_COLS } from './glyphs';
 import { motifFor } from './tilemotifs';
+
+/** Reel screen width as a fraction of the backglass width. */
+const LCD_FRAC = 0.5;
 import type { LcdSpin, LcdState } from './reels';
 import type { Camera } from './camera';
 import { Effects, PALETTES, type ShellType } from '../fx/effects';
@@ -107,6 +110,10 @@ export class SceneBuilder {
   private bgCenter: V3 = [0, 0, 0];
   private bgSize: [number, number] = [1, 1];
   lcdUp = 0;
+  /** Width of the reel screen as a fraction of the viewport width (last frame it was up). */
+  lcdScreenFrac = 0.25;
+  private lcdRect: [number, number, number, number] | null = null;
+  private camRef: Camera | null = null;
   private lastSpin: LcdSpin | null = null;
   private sinceStop = 9;
   lcdCenter: V3 = [0, 0, 0];
@@ -175,7 +182,7 @@ export class SceneBuilder {
     // backglass panel model (plane XZ rotated to face +Z, slightly in front of the box face)
     this.bgCenter = [center[0], center[1] + 0.01, center[2] + bbD / 2 + 0.003];
     this.bgSize = [bbW - 0.06, bbH - 0.08];
-    this.lcdCenter = [center[0], center[1] + 0.01 - 0.19 * (bbH - 0.08), center[2] + bbD / 2 + 0.016];
+    this.lcdCenter = [center[0], center[1] + 0.01 - 0.04 * (bbH - 0.08), center[2] + bbD / 2 + 0.016];
     const pm = mat4.translation([center[0], center[1] + 0.01, center[2] + bbD / 2 + 0.003]);
     mat4.rotateX(pm, Math.PI / 2, pm);
     mat4.scale(pm, [bbW - 0.06, 1, bbH - 0.08], pm);
@@ -437,6 +444,7 @@ export class SceneBuilder {
 
   // ------------------------------------------------------------------ frame
   build(sim: Sim, alpha: number, time: number, dt: number, cam: Camera): FrameScene {
+    this.camRef = cam;
     const sc = this.scene;
     sc.boxes.reset(); sc.spheres.reset(); sc.cylinders.reset(); sc.octas.reset();
     sc.glyphs.reset(); sc.fx.reset(); sc.lights.reset();
@@ -558,17 +566,36 @@ export class SceneBuilder {
     this.lcdUp += (lcdTarget - this.lcdUp) * Math.min(1, dt * (lcdTarget ? 7 : 4));
     if (this.lcdUp < 0.01 && !lcdTarget) this.lcdUp = 0;
     sc.lcd = null;
+    this.lcdRect = null;
     if (this.lcdUp > 0) {
       const u = this.lcdUp;
       const sx = Math.min(1, u * 2.2), sy = Math.max(0.004, u < 0.45 ? 0.004 : (u - 0.45) / 0.55);
-      const w = this.bgSize[0] * 0.4, h = w / 2;
-      const c = this.lcdCenter;
-      const lm = mat4.translation(c);
-      mat4.rotateX(lm, Math.PI / 2, lm);
+      const w = this.bgSize[0] * LCD_FRAC, h = w / 2;
+      // The screen swings out of the backglass to face the player: from the steep phone camera the
+      // backglass is seen at a grazing angle, which squashed the reels to a sliver.
+      const c0 = this.lcdCenter;
+      const toCam = [cam.pos[1] - c0[1], cam.pos[2] - c0[2]];
+      const tilt = Math.max(0, Math.min(1.25, Math.atan2(toCam[0], toCam[1]))) * Math.min(1, u * 1.4);
+      // pivot about the bottom edge so the top doesn't sink into the box
+      const c: V3 = [c0[0], c0[1], c0[2] + (h / 2) * Math.sin(tilt) + 0.004];
+      const frame = mat4.translation(c);
+      mat4.rotateX(frame, -tilt, frame);
+      const lm = mat4.rotateX(frame, Math.PI / 2);
       mat4.scale(lm, [w * sx, 1, h * sy], lm);
       sc.lcd = { model: lm, intensity: 1.25 * Math.min(1, u * 1.5) };
-      // gold bezel behind the screen
-      mat4.translation([c[0], c[1], c[2] - 0.006], m4);
+      // how wide the screen is on screen (fraction of the viewport), so the game can paint it 1:1
+      const edge = (s: number) => cam.project(vec3.transformMat4([s * w / 2, 0, 0], frame) as V3)[0];
+      this.lcdScreenFrac = Math.abs(edge(1) - edge(-1)) / 2;
+      // its on-screen rectangle: overlay numerals behind it are skipped (they draw without depth)
+      const R: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const [ax, ay] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const q = cam.project(vec3.transformMat4([ax * (w + 0.026) * sx / 2, ay * (h + 0.026) * sy / 2, 0], frame) as V3);
+        R[0] = Math.min(R[0], q[0]); R[1] = Math.min(R[1], q[1]); R[2] = Math.max(R[2], q[0]); R[3] = Math.max(R[3], q[1]);
+      }
+      this.lcdRect = R;
+      // gold bezel behind the screen (its front face must stay clear of the screen's plane, or the
+      // two z-fight into gold streaks across the reels)
+      mat4.translate(frame, [0, 0, -0.010], m4);
       mat4.scale(m4, [(w + 0.026) * sx, (h + 0.026) * sy, 0.012], m4);
       const gold = hexToLinear('#d4a24c');
       pushInst(sc.boxes, m4, [gold[0], gold[1], gold[2], 1], [1, 0.28, 0, 0], [(w + 0.026) * sx, (h + 0.026) * sy, 0.012, 0], [0, 0, 0, 0]);
@@ -1082,6 +1109,11 @@ export class SceneBuilder {
   private text(str: string, center: V3, size: number, color: ArrayLike<number>, glow: number, ink = false) {
     const G = this.scene.glyphs;
     const n = str.length;
+    if (this.lcdRect && this.camRef) {
+      const q = this.camRef.project(center);
+      const R = this.lcdRect;
+      if (q[0] > R[0] && q[0] < R[2] && q[1] > R[1] && q[1] < R[3]) return;
+    }
     for (let i = 0; i < n; i++) {
       const o = G.alloc();
       const d = G.data;

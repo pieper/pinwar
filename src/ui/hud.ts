@@ -2,8 +2,14 @@
 import { DYNASTIES } from '../content/cast';
 
 export interface HudActions {
-  speed(): void; recall(): void; sound(): void; camera(): void; restart(): void; cast(): void;
+  speed(): void; recall(): void; sound(): void; camera(): void; restart(): void; cast(): void; fullscreen(): void;
 }
+
+/** A control button: an icon and a word, so narrow phones can stack them compactly. */
+const btn = (a: string, text: string, k = '') => {
+  const [icon, ...rest] = text.split(' ');
+  return `<button data-a="${a}"${k ? ` data-k="${k}"` : ''}><i>${icon}</i><span>${rest.join(' ')}</span></button>`;
+};
 
 export class Hud {
   root: HTMLElement;
@@ -26,12 +32,13 @@ export class Hud {
       <div class="floats" data-k="floats"></div>
       <div class="music" data-k="music"></div>
       <footer class="controls">
-        <button data-a="speed" data-k="speed">⚡ 1×</button>
-        <button data-a="recall">↩ Recall</button>
-        <button data-a="sound" data-k="sound">🔊 On</button>
-        <button data-a="camera" data-k="camera">🎥 Auto</button>
-        <button data-a="cast">🎭 Cast</button>
-        <button data-a="restart">⟲ Restart</button>
+        ${btn('speed', '⚡ 1×', 'speed')}
+        ${btn('recall', '↩ Recall')}
+        ${btn('sound', '🔊 On', 'sound')}
+        ${btn('camera', '🎥 Auto', 'camera')}
+        ${btn('cast', '🎭 Cast')}
+        ${btn('fullscreen', '⛶ Full', 'fullscreen')}
+        ${btn('restart', '⟲ Restart')}
       </footer>
       <div class="modal" data-k="over" hidden>
         <div class="card">
@@ -91,6 +98,9 @@ export class Hud {
     const by = span('by', `${t.instrument}: ${t.performer.replace(/\s*\(.*\)$/, '')} · `);
     by.appendChild(link);
     el.replaceChildren(span('note', '♪'), span('zh', t.titleZh), span('en', t.title), by);
+    // sit just above the buttons, however many rows they wrapped into
+    const ctl = this.root.querySelector('.controls')?.getBoundingClientRect();
+    if (ctl && ctl.height) el.style.bottom = `${Math.round(window.innerHeight - ctl.top + 8)}px`;
     el.classList.remove('show');
     void el.offsetWidth;
     el.classList.add('show');
@@ -115,5 +125,11 @@ export class Hud {
     this.el.over.hidden = false;
   }
   hideGameOver() { this.el.over.hidden = true; }
-  setButton(k: string, text: string, active = false) { this.el[k].textContent = text; this.el[k].classList.toggle('on', active); }
+  setButton(k: string, text: string, active = false) {
+    const [icon, ...rest] = text.split(' ');
+    const b = this.el[k];
+    b.querySelector('i')!.textContent = icon;
+    b.querySelector('span')!.textContent = rest.join(' ');
+    b.classList.toggle('on', active);
+  }
 }

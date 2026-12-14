@@ -11,7 +11,8 @@ import { Camera, PRESETS } from './render/camera';
 import { BG_H, BG_W, loadPortraits, paintBackglass, portraitsLoaded, SLOT_NEON, SLOT_RECTS, type BackglassSlot, type BackglassState } from './render/backglass';
 import { blockMaterial, CHAMPIONS, MUSES } from './content/cast';
 import { CastUI } from './ui/castui';
-import { paintReels } from './render/reels';
+import { LCD_W, paintReels } from './render/reels';
+import { isAppleMobile, onFullscreenChange, standalone, toggleFullscreen } from './ui/fullscreen';
 import { Effects } from './fx/effects';
 import { audio } from './audio/engine';
 import { sfx } from './audio/sfx';
@@ -86,7 +87,10 @@ export class Game {
       camera: () => this.cycleCamera(),
       restart: () => this.restart(),
       cast: () => this.castUI.open(),
+      fullscreen: () => this.toggleFullscreen(),
     });
+    if (standalone()) this.hud.el.fullscreen.hidden = true; // launched from the Home Screen: already full
+    onFullscreenChange((on) => this.hud.setButton('fullscreen', on ? '⛶ Exit' : '⛶ Full', on));
     this.castUI = new CastUI(hudRoot);
     music.onTrack = (t) => { if (audio.enabled) this.hud.nowPlaying(t); };
     audio.tier = gpu.tier === 'high' ? 'desktop' : 'phone';
@@ -163,7 +167,10 @@ export class Game {
     if (sc.lcd) {
       // the reel LCD is up: repaint it (small canvas, ~0.3 ms) and upload
       const t0 = performance.now();
-      paintReels(this.lcdCanvas, this.scene.lcdState(this.sim, this.time), this.renderer.backglassScale * 0.75);
+      // paint at the screen's on-screen pixel size (a minified single-mip texture shimmered)
+      const px = this.scene.lcdScreenFrac * this.gpu.width;
+      const scale = Math.max(0.75, Math.min(3, Math.round((px / LCD_W) * 1.15 * 4) / 4));
+      paintReels(this.lcdCanvas, this.scene.lcdState(this.sim, this.time), scale);
       this.renderer.setLcd(this.lcdCanvas);
       this.lcdPaintMs = performance.now() - t0;
     }
@@ -389,6 +396,14 @@ export class Game {
     audio.fitStage(localToWorld([0, 0, -TABLE_D / 2]), TABLE_W / 2);
   }
 
+  private toggleFullscreen() {
+    void toggleFullscreen().then((ok) => {
+      if (!ok) this.hud.announce(isAppleMobile()
+        ? 'For full screen on iPhone: tap Share, then “Add to Home Screen”, and play from the icon'
+        : 'This browser cannot go full screen');
+    });
+  }
+
   cycleCamera() {
     const order: CamMode[] = ['auto', 'player', 'tactical'];
     this.camMode = order[(order.indexOf(this.camMode) + 1) % order.length];
@@ -472,6 +487,7 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       this.ensureAudio();
       if (e.key === 'c') { this.cycleCamera(); return; }
+      if (e.key === 'f') { this.toggleFullscreen(); return; }
       if (this.sim.phase !== 'AIMING') return;
       if (e.key === 'ArrowLeft') this.sim.nudgeAim(-0.05);
       else if (e.key === 'ArrowRight') this.sim.nudgeAim(0.05);

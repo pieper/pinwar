@@ -13,6 +13,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    // AudioWorklet modules must load from a real URL (Safari refuses data: URLs in addModule)
+    assetsInlineLimit: (file: string) => (file.includes('/worklets/') ? false : undefined),
   },
   test: {
     include: ['tests/**/*.test.ts'],

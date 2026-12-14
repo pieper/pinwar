@@ -54,6 +54,9 @@ export function reelPos(t: number, stopT: number, target: number, reach: boolean
   return base - approach(stopT - t, reach);
 }
 
+/** Wide, heavy numerals (Futura's 900 is its normal-width Bold; never fall back to a condensed face). */
+const DIGIT_FONT = 'Futura, "Avenir Next", "Helvetica Neue", "Arial Black", Arial, sans-serif';
+
 const digitOf = (k: number) => (((k % 9) + 9) % 9) + 1;
 
 const BANNER: Record<ReelPayout, [string, string]> = {
@@ -134,24 +137,31 @@ export function paintReels(canvas: HTMLCanvasElement | OffscreenCanvas, st: LcdS
     const k0 = Math.floor(pos), frac = pos - k0;
     const cell = RH * 0.62;
     const blur = Math.min(1, speed / SPIN_SPEED);
+    g.font = `900 ${Math.round(cell * 0.92)}px ${DIGIT_FONT}`;
     for (let k = -2; k <= 2; k++) {
       const d = digitOf(k0 + k);
       const cy = y0 + RH / 2 + (k - frac) * cell;
       const matched = (reachOn && r < 2) || (win && r < 3);
       const col = d === 7 ? '#c81e1e' : d === 8 ? '#b8860b' : '#1d1410';
-      g.font = `900 ${Math.round(cell * 0.92)}px Futura, "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif`;
+      g.fillStyle = col;
       if (blur > 0.15) {
-        // motion blur: smeared copies along the travel direction
-        g.globalAlpha = 0.22;
-        for (let s = -2; s <= 2; s++) { g.fillStyle = col; g.fillText(String(d), x + RW / 2, cy + s * cell * 0.09 * blur); }
+        // motion blur: a soft streak of copies along the travel direction
+        const n = 9;
+        g.globalAlpha = 0.5 / n + 0.5 * (1 - blur) / n * 4;
+        for (let s = 0; s < n; s++) g.fillText(String(d), x + RW / 2, cy + (s / (n - 1) - 0.5) * cell * 0.5 * blur);
         g.globalAlpha = 1;
       } else {
         if (matched) { g.shadowColor = d === 7 ? '#ff2a2a' : '#ffcc33'; g.shadowBlur = (12 + 8 * Math.sin(st.time * 12)) * scale; }
-        g.fillStyle = col;
         g.fillText(String(d), x + RW / 2, cy);
         g.shadowBlur = 0;
       }
     }
+    // the drum's curvature: digits darken as they roll away from the pay line
+    const drum = g.createLinearGradient(0, y0, 0, y0 + RH);
+    drum.addColorStop(0, 'rgba(24,16,12,0.92)'); drum.addColorStop(0.24, 'rgba(24,16,12,0.35)'); drum.addColorStop(0.36, 'rgba(24,16,12,0)');
+    drum.addColorStop(0.64, 'rgba(24,16,12,0)'); drum.addColorStop(0.76, 'rgba(24,16,12,0.35)'); drum.addColorStop(1, 'rgba(24,16,12,0.92)');
+    g.fillStyle = drum;
+    g.fillRect(x, y0, RW, RH);
     g.restore();
     // chrome bezel
     g.strokeStyle = '#d9d4c8'; g.lineWidth = 3; g.strokeRect(x - 1.5, y0 - 1.5, RW + 3, RH + 3);
@@ -163,7 +173,7 @@ export function paintReels(canvas: HTMLCanvasElement | OffscreenCanvas, st: LcdS
   // REACH! / result banners
   if (reachOn) {
     const a = 0.65 + 0.35 * Math.sin(st.time * 16);
-    g.font = '900 64px Futura, "Avenir Next Condensed", Arial, sans-serif';
+    g.font = `900 64px ${DIGIT_FONT}`;
     g.shadowColor = '#ff1a1a'; g.shadowBlur = 24 * scale;
     g.fillStyle = `rgba(255, ${200 * a}, ${60 * a}, 1)`;
     g.save(); g.translate(W / 2, y0 + RH / 2); g.rotate(-0.08); g.fillText('REACH!', 0, 0); g.restore();
@@ -171,9 +181,10 @@ export function paintReels(canvas: HTMLCanvasElement | OffscreenCanvas, st: LcdS
   } else if (win) {
     const [text, colr] = BANNER[sp!.payout!];
     const pop = Math.min(1, st.sinceStop * 5);
-    const s = 0.6 + 0.4 * pop + 0.05 * Math.sin(st.time * 10);
+    g.font = `900 54px ${DIGIT_FONT}`;
+    const fit = Math.min(1, (W - 70) / g.measureText(text).width);
+    const s = (0.6 + 0.4 * pop + 0.05 * Math.sin(st.time * 10)) * fit;
     g.save(); g.translate(W / 2, y0 + RH / 2); g.scale(s, s);
-    g.font = '900 54px Futura, "Avenir Next Condensed", Arial, sans-serif';
     g.lineWidth = 8; g.strokeStyle = '#1a0505'; g.strokeText(text, 0, 0);
     g.shadowColor = colr; g.shadowBlur = 26 * scale; g.fillStyle = colr;
     g.fillText(text, 0, 0);
@@ -195,7 +206,10 @@ export function paintReels(canvas: HTMLCanvasElement | OffscreenCanvas, st: LcdS
     g.fill(); g.shadowBlur = 0;
     g.strokeStyle = '#d4a24c'; g.lineWidth = 1.5; g.stroke();
   }
-  // scanlines
-  g.fillStyle = 'rgba(0,0,0,0.12)';
-  for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1);
+  // scanlines, on whole device pixels (the canvas is painted at its on-screen size, so finer
+  // lines would alias into stripes)
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = 'rgba(0,0,0,0.10)';
+  const step = Math.max(3, Math.round(scale * 2));
+  for (let y = 0; y < canvas.height; y += step) g.fillRect(0, y, canvas.width, 1);
 }

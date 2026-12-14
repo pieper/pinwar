@@ -1,0 +1,13 @@
+{
+  "name": "PinWar",
+  "short_name": "PinWar",
+  "description": "A 3D pinball war in 1928 Shanghai",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#06020a",
+  "theme_color": "#06020a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

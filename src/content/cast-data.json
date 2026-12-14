@@ -583,7 +583,9 @@
     "#f6f3ec",
     "#0d0c0e"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/leah-nissim/portrait.webp"
+   }
   },
   {
    "id": "guwalgiya-minghui",
@@ -608,7 +610,9 @@
     "#29b8a5",
     "#c0281b"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/guwalgiya-minghui/portrait.webp"
+   }
   },
   {
    "id": "ling-qingxu",
@@ -633,7 +637,9 @@
     "#29b8a5",
     "#c0281b"
    ],
-   "art": {}
+   "art": {
+    "portrait": "cast/ling-qingxu/portrait.webp"
+   }
   },
   {
    "id": "yuan-tiexin",

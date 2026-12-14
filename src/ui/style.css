@@ -50,6 +50,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #06020a; col
 #hud button { pointer-events: auto; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: #ffe7b0;
   padding: 7px 11px; border-radius: 10px; border: 1px solid #d4a24c99; cursor: pointer;
   background: linear-gradient(180deg, #4a0b18, #22050c); box-shadow: 0 0 0 1px #000 inset, 0 4px 14px #000a; }
+#hud button i { font-style: normal; margin-right: 5px; }
+#hud button[hidden] { display: none; }
 #hud button.on { background: linear-gradient(180deg, #8a5a12, #3d2406); color: #fff; }
 #hud button:active { transform: translateY(1px); }
 #hud .modal { position: absolute; inset: 0; display: grid; place-items: center; background: #050104cc; backdrop-filter: blur(6px); pointer-events: auto; }
@@ -64,7 +66,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #06020a; col
 #hud .final b { font-family: Didot, "Bodoni 72", Georgia, serif; font-size: 22px; color: #fff; }
 @media (max-width: 520px) {
   #hud .title { font-size: 14px; } #hud .stat { min-width: 44px; padding: 2px 6px; } #hud .stat b { font-size: 14px; }
-  #hud button { font-size: 11px; padding: 6px 8px; } #hud .announce { font-size: 10.5px; top: calc(max(8px, env(safe-area-inset-top)) + 50px); }
+  /* seven buttons in one row: icon over a small word */
+  #hud .controls { gap: 4px; padding: 0 4px; flex-wrap: nowrap; }
+  #hud .controls button { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; flex: 1 1 0; max-width: 64px;
+    font-size: 9.5px; letter-spacing: 0.02em; padding: 5px 2px 4px; border-radius: 9px; }
+  #hud .controls button i { margin: 0; font-size: 15px; line-height: 1.1; }
+  #hud .controls button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  #hud .announce { font-size: 10.5px; top: calc(max(8px, env(safe-area-inset-top)) + 50px); }
 }
 
 /* ---------- cast: reveal card + gallery ---------- */
