@@ -1,0 +1,29 @@
+{
+  "name": "pinwar",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "pw": "node tools/pwctl.mjs",
+    "cast": "uv run -q --with pillow python tools/cast/organize.py",
+    "parity": "node tools/parity/run.mjs --games 50 --turns 30 --speed 1 && node tools/parity/run.mjs --games 50 --turns 30 --speed 2 --seed 5000",
+    "music": "uv run -q --with numpy python tools/music/build.py"
+  },
+  "dependencies": {
+    "wgpu-matrix": "^3.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "@webgpu/types": "^0.1.74",
+    "puppeteer-core": "^24.43.1",
+    "typescript": "^7.0.2",
+    "vite": "^7.3.8",
+    "vitest": "^3.2.7"
+  }
+}

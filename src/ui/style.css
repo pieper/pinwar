@@ -1,0 +1,128 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #06020a; color: #fef3c7;
+  font-family: ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif; overscroll-behavior: none; }
+#gpu { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#fatal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2rem;
+  text-align: center; background: #06020aee; color: #fda4af; font-size: 1.1rem; z-index: 100; }
+#fatal[hidden] { display: none; }
+
+/* ---------- HUD (art-deco noir) ---------- */
+#hud { font-family: Futura, "Avenir Next", "Helvetica Neue", Arial, sans-serif; }
+#hud .bar { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex;
+  justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 14px;
+  background: linear-gradient(180deg, #160409e6, #0a0206d0); border: 1px solid #d4a24c88;
+  box-shadow: 0 0 0 1px #000 inset, 0 8px 28px #000a; pointer-events: none; }
+#hud .brand { display: flex; align-items: center; gap: 8px; }
+#hud .mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; font-size: 17px;
+  background: radial-gradient(circle at 30% 30%, #ff6b4a, #7a0d1c 70%); border: 1px solid #f3c66f; color: #ffe7b0; }
+#hud .title { font-family: Didot, "Bodoni 72", Georgia, serif; font-weight: 900; letter-spacing: 0.16em; color: #ffd98a; font-size: 17px; line-height: 1; }
+#hud .dyn { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #f6c56b; margin-top: 3px; }
+#hud .stats { display: flex; gap: 6px; }
+#hud .stat { min-width: 52px; text-align: center; padding: 3px 8px; border-radius: 10px; background: #00000080; border: 1px solid #d4a24c55; }
+#hud .stat label { display: block; font-size: 8.5px; letter-spacing: 0.18em; text-transform: uppercase; color: #f3c66fbb; }
+#hud .stat b { font-family: Didot, "Bodoni 72", Georgia, serif; font-size: 16px; color: #fff3d6; }
+#hud .stat.orbs b { color: #9ff3ff; }
+#hud .announce { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 56px); left: 50%; transform: translateX(-50%);
+  max-width: min(92vw, 640px); padding: 4px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em;
+  color: #ffe3a6; background: linear-gradient(90deg, transparent, #3a0712dd 20%, #3a0712dd 80%, transparent);
+  border-top: 1px solid #d4a24c55; border-bottom: 1px solid #d4a24c55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud .announce.flash { animation: flash 2.2s ease-out; }
+#hud .music { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 46px);
+  max-width: min(440px, 72vw); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; opacity: 0; pointer-events: none;
+  color: #f6dca0; font-size: 11.5px; text-shadow: 0 1px 3px #000, 0 0 10px #000c; }
+#hud .music.show { animation: nowplaying 11s ease-in-out forwards; }
+#hud .music .note { color: #ffd98a; font-size: 13px; }
+#hud .music .zh { font-family: "Songti SC", "PingFang SC", Georgia, serif; font-size: 14px; color: #ffe8be; letter-spacing: 0.08em; }
+#hud .music .en { font-family: Georgia, serif; font-style: italic; color: #ffe8bedd; }
+#hud .music .by { flex-basis: 100%; padding-left: 20px; font-size: 10px; letter-spacing: 0.06em; color: #f3c66fbb; }
+#hud .music a { color: inherit; text-decoration: underline dotted; }
+#hud .music.show a { pointer-events: auto; }
+@keyframes nowplaying { 0% { opacity: 0; transform: translateY(6px); } 7% { opacity: 1; transform: none; } 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes flash { 0% { color: #fff; text-shadow: 0 0 12px #ffb347; } 100% { color: #ffe3a6; text-shadow: none; } }
+#hud .floats { position: absolute; inset: 0; overflow: hidden; }
+#hud .float { position: absolute; transform: translate(-50%, -50%); font-weight: 800; font-size: 13px; letter-spacing: 0.06em;
+  text-shadow: 0 0 6px #000, 0 0 12px currentColor; animation: rise 1s ease-out forwards; white-space: nowrap; }
+@keyframes rise { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -42px; } }
+#hud .controls { position: absolute; bottom: max(10px, env(safe-area-inset-bottom)); left: 0; right: 0; display: flex;
+  justify-content: center; gap: 6px; flex-wrap: wrap; padding: 0 8px; }
+#hud button { pointer-events: auto; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: #ffe7b0;
+  padding: 7px 11px; border-radius: 10px; border: 1px solid #d4a24c99; cursor: pointer;
+  background: linear-gradient(180deg, #4a0b18, #22050c); box-shadow: 0 0 0 1px #000 inset, 0 4px 14px #000a; }
+#hud button.on { background: linear-gradient(180deg, #8a5a12, #3d2406); color: #fff; }
+#hud button:active { transform: translateY(1px); }
+#hud .modal { position: absolute; inset: 0; display: grid; place-items: center; background: #050104cc; backdrop-filter: blur(6px); pointer-events: auto; }
+#hud .modal[hidden] { display: none; }
+#hud .card { text-align: center; padding: 26px 30px; border-radius: 18px; border: 1px solid #d4a24c; background: #14030ae8; max-width: 88vw; }
+#hud .card h2 { font-family: Didot, "Bodoni 72", Georgia, serif; color: #ffd98a; letter-spacing: 0.14em; margin: 4px 0; }
+#hud .card p { color: #f9b7c8; font-size: 13px; }
+#hud .card .lantern { font-size: 36px; }
+#hud .final { display: flex; gap: 12px; justify-content: center; margin: 14px 0 18px; }
+#hud .final div { padding: 8px 16px; border-radius: 12px; background: #3a071299; border: 1px solid #d4a24c66; }
+#hud .final label { display: block; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #f3c66f; }
+#hud .final b { font-family: Didot, "Bodoni 72", Georgia, serif; font-size: 22px; color: #fff; }
+@media (max-width: 520px) {
+  #hud .title { font-size: 14px; } #hud .stat { min-width: 44px; padding: 2px 6px; } #hud .stat b { font-size: 14px; }
+  #hud button { font-size: 11px; padding: 6px 8px; } #hud .announce { font-size: 10.5px; top: calc(max(8px, env(safe-area-inset-top)) + 50px); }
+}
+
+/* ---------- cast: reveal card + gallery ---------- */
+#hud .reveal { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 92px); left: 12px; width: min(310px, calc(100vw - 24px));
+  display: flex; gap: 10px; padding: 8px; border-radius: 12px; cursor: pointer; pointer-events: auto;
+  background: linear-gradient(180deg, #1a050cf2, #0a0206f2); border: 1px solid #d4a24c;
+  box-shadow: 0 10px 30px #000c, 0 0 22px #ff6fb133; }
+#hud .reveal.champion { box-shadow: 0 10px 30px #000c, 0 0 22px #5fe6ff33; }
+#hud .reveal[hidden] { display: none; }
+#hud .reveal.in { animation: slidein 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+@keyframes slidedown { from { transform: translate(-50%, -24px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+@keyframes slidein { from { transform: translateX(-36px); opacity: 0; } to { transform: none; opacity: 1; } }
+#hud .face { position: relative; border-radius: 6px; overflow: hidden; border: 1px solid #d4a24c; background: #0a0307; }
+#hud .face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; display: block; }
+#hud .face.plate { display: grid; place-items: center; background: repeating-linear-gradient(-24deg, #ffb46b10 0 6px, transparent 6px 16px), radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--a) 40%, #0a0206), #0a0206 78%); }
+#hud .face.plate span { font-weight: 700; font-size: 22px; letter-spacing: 0.06em; color: #fff3d6cc; text-shadow: 0 0 10px #000; }
+#hud .face.locked { display: grid; place-items: center; border-color: #d4a24c55; }
+#hud .face.locked span { font-family: Didot, Georgia, serif; font-size: 22px; color: #d4a24c66; }
+#hud .reveal .face { width: 72px; height: 96px; flex: none; }
+#hud .reveal .kicker { font-size: 9px; font-weight: 700; letter-spacing: 0.2em; color: #ff6fb1; }
+#hud .reveal.champion .kicker { color: #5fe6ff; }
+#hud .reveal .name, #hud .cast .bio h3 { font-family: Didot, "Bodoni 72", Georgia, serif; font-weight: 700; color: #ffd98a; }
+#hud .reveal .name { font-size: 17px; line-height: 1.15; }
+#hud .native { font-size: 12px; color: #f6dca0aa; font-family: "Songti SC", "PingFang SC", Georgia, serif; }
+#hud .epithet { font-family: Georgia, serif; font-style: italic; font-size: 12px; color: #ffe8bedd; }
+#hud .reveal .case { font-size: 11.5px; line-height: 1.35; color: #fef3c7cc; margin-top: 4px; }
+
+#hud .cast .sheet { width: min(940px, 94vw); max-height: 90vh; max-height: 90dvh; overflow: auto; padding: 14px 16px 18px;
+  border-radius: 16px; border: 1px solid #d4a24c; background: #12030af4; box-shadow: 0 20px 60px #000; }
+#hud .cast header { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -14px; z-index: 2; margin: -14px -16px 0; padding: 12px 16px 8px; background: #12030af4; border-bottom: 1px solid #d4a24c33; }
+#hud .cast h2 { font-family: Didot, "Bodoni 72", Georgia, serif; color: #ffd98a; letter-spacing: 0.14em; font-size: 18px; margin: 0; }
+#hud .cast h2 span { font-family: Futura, sans-serif; font-size: 11px; margin-left: 10px; color: #f3c66f; letter-spacing: 0.1em; }
+#hud .cast nav { display: flex; gap: 6px; margin: 10px 0 12px; }
+#hud .cast .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#hud .cast .tile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px; position: relative; font-size: 11px; }
+#hud .cast .tile .face { width: 100%; aspect-ratio: 3 / 4; }
+#hud .cast .tile b { font-size: 10.5px; color: #ffe7b0; text-align: center; line-height: 1.15; }
+#hud .cast .tile small { font-size: 9px; color: #f3c66fb0; font-weight: 500; text-align: center; }
+#hud .cast .tile.dim { opacity: 0.55; cursor: default; }
+#hud .cast .tile.sel { outline: 2px solid #ffd98a; outline-offset: 1px; }
+#hud .cast .tile .lead { position: absolute; top: 10px; left: 10px; font-style: normal; font-size: 8px; font-weight: 800; letter-spacing: 0.12em;
+  padding: 2px 5px; border-radius: 4px; background: #5fe6ff; color: #04212a; }
+#hud .cast .bio { display: flex; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #d4a24c55; }
+#hud .cast .bio .big { width: 230px; flex: none; aspect-ratio: 3 / 4; align-self: flex-start; }
+#hud .cast .bio h3 { margin: 0; font-size: 22px; letter-spacing: 0.04em; }
+#hud .cast .bio .epithet span { font-style: normal; font-family: Futura, sans-serif; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #ff9fca; }
+#hud .cast .bio .facts { font-size: 11px; color: #f3c66fcc; margin: 6px 0; }
+#hud .cast blockquote { margin: 10px 0; font-family: Georgia, serif; font-style: italic; color: #ffe3a6; font-size: 14.5px; line-height: 1.4; }
+#hud .cast .bio p { font-size: 12.5px; line-height: 1.55; color: #fef3c7dd; margin: 6px 0; user-select: text; -webkit-user-select: text; }
+#hud .cast .bio .why b { color: #f3c66f; }
+#hud .cast .hint { font-size: 12px; color: #f3c66faa; text-align: center; margin: 14px 0 2px; }
+@media (max-width: 520px) {
+  /* phones: a compact card in the gap between the hint bar and the backglass, never over it */
+  #hud .reveal { top: calc(max(8px, env(safe-area-inset-top)) + 84px); left: 50%; transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); padding: 6px; gap: 8px; }
+  #hud .reveal.in { animation: slidedown 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+  #hud .reveal .face { width: 44px; height: 58px; }
+  #hud .reveal .name { font-size: 15px; }
+  #hud .reveal .case { display: none; }
+  #hud .cast .bio { flex-direction: column; } #hud .cast .bio .big { width: 62%; align-self: center; }
+  #hud .cast .grid { grid-template-columns: repeat(4, 1fr); gap: 6px; } #hud .cast .tile { padding: 4px; }
+}

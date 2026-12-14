@@ -1,0 +1,3817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Imperial Ricochet — Shanghai Noir & 3D Skyfire</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --glow-a: rgba(185, 28, 28, 0.42);
+            --glow-b: rgba(219, 39, 119, 0.25);
+            --glow-c: rgba(245, 158, 11, 0.18);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100vh;
+            overflow-x: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #06020a;
+            color: #fef3c7;
+            background-image:
+                radial-gradient(circle at 16% 18%, var(--glow-a), transparent 46%),
+                radial-gradient(circle at 84% 20%, var(--glow-b), transparent 48%),
+                radial-gradient(circle at 50% 92%, var(--glow-c), transparent 52%),
+                linear-gradient(180deg, #090310 0%, #140517 50%, #07020b 100%);
+            transition: background-image 0.9s ease;
+        }
+
+        .font-imperial {
+            font-family: 'Cinzel Decorative', serif;
+        }
+
+        /* Full-Viewport 3D Fireworks & Dragon Overlay Canvas */
+        #fxCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 40;
+        }
+
+        /* Pinball-Table 3D Perspective Stage (Standing Player Looking ~5ft Down the Playfield) */
+        .pinball-stage {
+            perspective: 880px;
+            perspective-origin: 50% 12%;
+            transform-style: preserve-3d;
+            padding-bottom: 18px;
+        }
+
+        /* Imperial Lacquer & Art-Deco Gold Board Frame (Steep Pinball Playfield) */
+        .board-frame {
+            position: relative;
+            border-radius: 18px;
+            border: 3px solid rgba(251, 191, 36, 0.72);
+            border-left-width: 5px;
+            border-right-width: 5px;
+            background: #0a040e;
+            transform: rotateX(38deg);
+            transform-origin: center 92%;
+            box-shadow:
+                0 0 0 2px #050207,
+                0 0 0 5px rgba(159, 18, 57, 0.65),
+                0 16px 0 0 #330b1b,
+                0 24px 0 0 #1c050f,
+                0 28px 0 0 rgba(251, 191, 36, 0.48),
+                0 48px 96px rgba(0, 0, 0, 0.98),
+                0 0 52px rgba(245, 158, 11, 0.22);
+            overflow: hidden;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+            touch-action: none;
+        }
+
+        /* Over-the-Top Pachinko Fever Frame Glow */
+        .board-frame.fever-active {
+            border-color: #fef08a;
+            box-shadow:
+                0 0 0 2px #050207,
+                0 0 0 4px rgba(244, 63, 94, 0.92),
+                0 24px 72px rgba(0, 0, 0, 0.95),
+                0 0 64px rgba(251, 191, 36, 0.65),
+                0 0 110px rgba(244, 63, 94, 0.35);
+        }
+
+        /* Menacing Crimson Pulse when Blocks Approach the Bottom */
+        .board-frame.danger-critical {
+            border-color: #fb7185;
+            box-shadow:
+                0 0 0 2px #050207,
+                0 0 0 4px rgba(225, 29, 72, 0.9),
+                0 24px 72px rgba(0, 0, 0, 0.95),
+                0 0 48px rgba(225, 29, 72, 0.55),
+                inset 0 -24px 36px rgba(225, 29, 72, 0.28);
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        /* Photorealistic Evolving Imperial & 1920s Shanghai Noir Portrait Panels */
+        .warrior-panel {
+            position: relative;
+            overflow: hidden;
+            border-radius: 14px;
+            background: #08030a;
+            border: 1px solid rgba(251, 191, 36, 0.38);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.88);
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.32s ease, box-shadow 0.32s ease;
+        }
+
+        /* Art-Deco 1920s Shanghai Gold Corner Filigree */
+        .warrior-panel::before {
+            content: '';
+            position: absolute;
+            inset: 6px;
+            border: 1px solid rgba(251, 191, 36, 0.24);
+            border-radius: 9px;
+            pointer-events: none;
+            z-index: 4;
+        }
+
+        .warrior-panel img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 18%;
+            filter: contrast(1.22) saturate(1.25) brightness(0.88);
+            transform: scale(1.03);
+            transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease, opacity 0.42s ease;
+        }
+
+        /* Noir & Glamour Grading Presets per Character Era */
+        .warrior-panel.noir-gold img {
+            filter: contrast(1.32) saturate(0.88) sepia(0.24) brightness(0.86);
+        }
+        .warrior-panel.noir-crimson img {
+            filter: contrast(1.28) saturate(1.38) hue-rotate(-8deg) brightness(0.88);
+        }
+        .warrior-panel.noir-emerald img {
+            filter: contrast(1.26) saturate(1.18) hue-rotate(12deg) brightness(0.86);
+        }
+        .warrior-panel.noir-silver img {
+            filter: contrast(1.38) saturate(0.45) brightness(0.92);
+        }
+
+        .warrior-panel.swapping img {
+            opacity: 0.12;
+            transform: scale(1.15);
+        }
+
+        .warrior-panel.spirit-active {
+            border-color: #fef08a;
+            transform: translateY(-3px) scale(1.025);
+            box-shadow: 0 0 38px rgba(251, 191, 36, 0.52), 0 18px 46px rgba(0, 0, 0, 0.92);
+        }
+
+        .warrior-panel.spirit-active img {
+            transform: scale(1.09);
+            filter: contrast(1.34) saturate(1.42) brightness(1.04);
+        }
+
+        /* Golden Reveal Sheen */
+        .warrior-panel.muse-reveal::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(120deg, transparent 20%, rgba(254, 240, 138, 0.55) 50%, transparent 80%);
+            animation: sheenSweep 0.9s ease-out forwards;
+            pointer-events: none;
+            z-index: 6;
+        }
+
+        @keyframes sheenSweep {
+            from { transform: translateX(-120%); }
+            to   { transform: translateX(120%); }
+        }
+
+        /* Cinematic Film-Noir Chiaroscuro & Shanghai Velvet Vignette */
+        .warrior-vignette {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+            background:
+                linear-gradient(180deg, rgba(6, 2, 10, 0.42) 0%, rgba(6, 2, 10, 0.04) 34%, rgba(6, 2, 10, 0.95) 100%),
+                radial-gradient(circle at 50% 22%, transparent 28%, rgba(4, 1, 8, 0.72) 100%);
+        }
+
+        /* Stylized Tactile Game Buttons */
+        .imperial-btn {
+            background: linear-gradient(180deg, rgba(136, 19, 55, 0.85) 0%, rgba(76, 5, 25, 0.95) 100%);
+            border: 1px solid rgba(251, 191, 36, 0.55);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(254, 240, 138, 0.32);
+            transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+        .imperial-btn:hover {
+            border-color: #fef08a;
+            box-shadow: 0 6px 22px rgba(244, 63, 94, 0.4), inset 0 1px 0 rgba(254, 240, 138, 0.55);
+            transform: translateY(-1px);
+        }
+        .imperial-btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+        .imperial-btn.active-toggle {
+            background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+            color: #1c0913;
+            border-color: #fef08a;
+            font-weight: 800;
+        }
+
+        /* Mobile Character Strip Chips */
+        .mob-chip {
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .mob-chip.spirit-active {
+            border-color: #fef08a;
+            box-shadow: 0 0 18px rgba(251, 191, 36, 0.55);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between min-h-screen px-2 sm:px-4 py-2 sm:py-3">
+
+    <!-- Full-Viewport 3D Fireworks, Flares & Serpentine Dragons Layer -->
+    <canvas id="fxCanvas"></canvas>
+
+    <!-- Top Imperial HUD Header -->
+    <header class="w-full max-w-6xl flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-black/55 border border-amber-500/35 backdrop-blur-md shadow-xl z-20">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 via-red-800 to-amber-500 border border-amber-300/70 flex items-center justify-center shadow-lg text-lg">
+                🐉
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-imperial text-sm sm:text-lg font-black tracking-wide text-amber-200 leading-none">
+                        IMPERIAL RICOCHET
+                    </h1>
+                    <span id="hudDynasty" class="text-[10px] sm:text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-rose-950/90 border border-amber-400/50 text-amber-300">
+                        Tang Dynasty
+                    </span>
+                </div>
+                <p id="hudSubtitle" class="text-[10px] sm:text-xs text-amber-100/70 mt-0.5 hidden sm:block">
+                    Palace of the Crimson Lotus • 3D Skyfire &amp; 8-Bounce Sightline
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2.5">
+            <div class="text-center px-2 sm:px-3 py-1 rounded-xl bg-black/50 border border-amber-500/35">
+                <div class="text-[9px] uppercase tracking-wider text-amber-300/80 font-semibold">Wave</div>
+                <div id="hudWave" class="font-imperial text-xs sm:text-base font-bold text-amber-100 leading-tight">1</div>
+            </div>
+            <div class="text-center px-2 sm:px-3 py-1 rounded-xl bg-black/50 border border-rose-500/35">
+                <div class="text-[9px] uppercase tracking-wider text-rose-300/80 font-semibold">Score</div>
+                <div id="hudScore" class="font-imperial text-xs sm:text-base font-bold text-rose-100 leading-tight">0</div>
+            </div>
+            <div class="text-center px-2 sm:px-3 py-1 rounded-xl bg-black/50 border border-cyan-500/35">
+                <div class="text-[9px] uppercase tracking-wider text-cyan-300/80 font-semibold">Orbs</div>
+                <div id="hudBalls" class="font-imperial text-xs sm:text-base font-bold text-cyan-100 leading-tight">10</div>
+            </div>
+            <div class="text-center px-2 sm:px-2.5 py-1 rounded-xl bg-black/50 border border-pink-500/35">
+                <div class="text-[9px] uppercase tracking-wider text-pink-300/80 font-semibold">Cast</div>
+                <div id="hudMuses" class="font-imperial text-xs sm:text-base font-bold text-pink-100 leading-tight">2/24</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Live Spirit / Dynasty Announcement Banner -->
+    <div id="announcementBar" class="w-full max-w-2xl mt-1.5 mb-1 px-3 py-1 rounded-full bg-gradient-to-r from-transparent via-rose-950/90 to-transparent border-y border-amber-400/35 text-center text-[11px] sm:text-xs font-semibold text-amber-200 tracking-wide z-20 truncate">
+        Drag side-to-side to aim (8-bounce sightline) • Release to unleash your volley!
+    </div>
+
+    <!-- Mobile Character Strip (Visible on < lg screens) -->
+    <div class="w-full max-w-md grid grid-cols-2 gap-2 mb-2 lg:hidden z-20">
+        <div id="mobPrincessChip" class="mob-chip flex items-center gap-2 p-1.5 rounded-xl bg-black/60 border border-amber-500/35">
+            <img id="mobPrincessImg" src="https://images.pexels.com/photos/20341257/pexels-photo-20341257.jpeg?auto=compress&cs=tinysrgb&w=300" alt="Imperial Muse" class="w-10 h-10 rounded-lg object-cover object-top border border-amber-400/40" onerror="this.src='https://placehold.co/120x120/2a0a18/fef08a?text=Muse'">
+            <div class="min-w-0">
+                <div id="mobPrincessRole" class="text-[9px] uppercase tracking-wider text-pink-300 truncate">Grand Silk Consort</div>
+                <div id="mobPrincessName" class="font-imperial text-xs font-bold text-amber-100 truncate">YANG GUIFEI</div>
+            </div>
+        </div>
+        <div id="mobWarriorChip" class="mob-chip flex items-center gap-2 p-1.5 rounded-xl bg-black/60 border border-amber-500/35">
+            <img id="mobWarriorImg" src="https://images.pexels.com/photos/35464784/pexels-photo-35464784.jpeg?auto=compress&cs=tinysrgb&w=300" alt="Imperial Warrior" class="w-10 h-10 rounded-lg object-cover object-top border border-amber-400/40" onerror="this.src='https://placehold.co/120x120/1f0a12/fbbf24?text=Warrior'">
+            <div class="min-w-0">
+                <div id="mobWarriorRole" class="text-[9px] uppercase tracking-wider text-amber-300 truncate">Imperial Vanguard</div>
+                <div id="mobWarriorName" class="font-imperial text-xs font-bold text-amber-100 truncate">XUE RENGUI</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Stage: Left Portraits + Center 10x13 Game Board + Right Portraits -->
+    <main class="w-full max-w-6xl flex-1 flex items-center justify-center gap-4 my-1 z-20">
+
+        <!-- Left Wing: Dragon Sovereign & Imperial General (Desktop) -->
+        <aside class="hidden lg:flex flex-col gap-3 w-56 xl:w-64 h-[590px]">
+            <div id="cardDragon" class="warrior-panel noir-crimson flex-1">
+                <img id="imgDragon" src="https://images.pexels.com/photos/27033018/pexels-photo-27033018.jpeg?auto=compress&cs=tinysrgb&w=600" alt="Celestial Dragon" onerror="this.src='https://placehold.co/400x600/2a0510/fbbf24?text=Dragon'">
+                <div class="warrior-vignette"></div>
+                <div class="absolute top-2.5 left-3 z-10 px-2 py-0.5 rounded-full bg-black/70 border border-amber-400/45 text-[9px] font-bold uppercase tracking-widest text-amber-300" id="eraDragon">
+                    Tang Sovereign
+                </div>
+                <div class="absolute bottom-2.5 left-3 right-3 z-10">
+                    <div id="roleDragon" class="text-[10px] uppercase tracking-widest text-rose-300 font-semibold">Celestial Lung</div>
+                    <div id="nameDragon" class="font-imperial text-base font-black text-amber-100 leading-tight">JADE DRAGON</div>
+                    <div class="text-[10px] text-amber-200/70 mt-0.5">Bomb Blasts Unleash Dragons</div>
+                </div>
+            </div>
+
+            <div id="cardWarrior" class="warrior-panel noir-gold flex-1">
+                <img id="imgWarrior" src="https://images.pexels.com/photos/35464784/pexels-photo-35464784.jpeg?auto=compress&cs=tinysrgb&w=600" alt="Imperial Warrior" onerror="this.src='https://placehold.co/400x600/1b0912/fbbf24?text=Warrior'">
+                <div class="warrior-vignette"></div>
+                <div class="absolute top-2.5 left-3 z-10 px-2 py-0.5 rounded-full bg-black/70 border border-amber-400/45 text-[9px] font-bold uppercase tracking-widest text-amber-300" id="eraWarrior">
+                    Tang General
+                </div>
+                <div class="absolute bottom-2.5 left-3 right-3 z-10">
+                    <div id="roleWarrior" class="text-[10px] uppercase tracking-widest text-amber-300 font-semibold">Imperial Vanguard</div>
+                    <div id="nameWarrior" class="font-imperial text-base font-black text-amber-100 leading-tight">XUE RENGUI</div>
+                    <div class="text-[10px] text-amber-200/70 mt-0.5">Row Cleave &amp; Siege Might</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Center Playing Field -->
+        <section class="pinball-stage flex flex-col items-center justify-center w-full max-w-[490px] sm:max-w-[540px]">
+            <div id="boardWrapper" class="board-frame w-full aspect-[440/610]">
+                <canvas id="gameCanvas"></canvas>
+
+                <!-- Game Over Overlay (No alert() used!) -->
+                <div id="gameOverModal" class="hidden absolute inset-0 z-30 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+                    <div class="text-4xl mb-2">🏮</div>
+                    <h2 class="font-imperial text-2xl sm:text-3xl font-black text-amber-300 tracking-wide">COURT FALLEN</h2>
+                    <p class="text-xs sm:text-sm text-rose-200/85 mt-1 mb-5">The imperial blockade breached the lower sanctum.</p>
+                    <div class="grid grid-cols-2 gap-3 w-full max-w-xs mb-6">
+                        <div class="p-3 rounded-xl bg-rose-950/60 border border-amber-400/35">
+                            <div class="text-[10px] uppercase tracking-wider text-amber-300/80">Final Score</div>
+                            <div id="finalScore" class="font-imperial text-xl font-bold text-white">0</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-rose-950/60 border border-amber-400/35">
+                            <div class="text-[10px] uppercase tracking-wider text-amber-300/80">Wave Reached</div>
+                            <div id="finalWave" class="font-imperial text-xl font-bold text-amber-200">1</div>
+                        </div>
+                    </div>
+                    <button id="btnPlayAgain" class="imperial-btn px-7 py-3 rounded-xl font-imperial text-sm font-bold text-amber-100 tracking-wider cursor-pointer">
+                        PLAY NEW DYNASTY
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Wing: Evolving Shanghai Noir / Imperial Princess & Warrior Heroine (Desktop) -->
+        <aside class="hidden lg:flex flex-col gap-3 w-56 xl:w-64 h-[590px]">
+            <div id="cardMaiden" class="warrior-panel noir-crimson flex-1">
+                <img id="imgMaiden" src="https://images.pexels.com/photos/20341257/pexels-photo-20341257.jpeg?auto=compress&cs=tinysrgb&w=600" alt="Imperial Princess" onerror="this.src='https://placehold.co/400x600/2a0a18/fbcfe8?text=Princess'">
+                <div class="warrior-vignette"></div>
+                <div class="absolute top-2.5 left-3 z-10 px-2 py-0.5 rounded-full bg-black/70 border border-pink-400/50 text-[9px] font-bold uppercase tracking-widest text-pink-200" id="eraMaiden">
+                    Tang Muse
+                </div>
+                <div class="absolute bottom-2.5 left-3 right-3 z-10">
+                    <div id="roleMaiden" class="text-[10px] uppercase tracking-widest text-pink-300 font-semibold">Grand Silk Consort</div>
+                    <div id="nameMaiden" class="font-imperial text-base font-black text-amber-100 leading-tight">YANG GUIFEI</div>
+                    <div class="text-[10px] text-pink-200/75 mt-0.5">Treats &amp; 3D Skyfire Fever</div>
+                </div>
+            </div>
+
+            <div id="cardSage" class="warrior-panel noir-silver flex-1">
+                <img id="imgSage" src="https://images.pexels.com/photos/34262656/pexels-photo-34262656.jpeg?auto=compress&cs=tinysrgb&w=600" alt="Noir Heroine" onerror="this.src='https://placehold.co/400x600/0f172a/22d3ee?text=Heroine'">
+                <div class="warrior-vignette"></div>
+                <div class="absolute top-2.5 left-3 z-10 px-2 py-0.5 rounded-full bg-black/70 border border-cyan-400/50 text-[9px] font-bold uppercase tracking-widest text-cyan-200" id="eraSage">
+                    Shadow Art
+                </div>
+                <div class="absolute bottom-2.5 left-3 right-3 z-10">
+                    <div id="roleSage" class="text-[10px] uppercase tracking-widest text-cyan-300 font-semibold">Legendary Blade</div>
+                    <div id="nameSage" class="font-imperial text-base font-black text-amber-100 leading-tight">HUA MULAN</div>
+                    <div class="text-[10px] text-cyan-200/75 mt-0.5">×2 / ×3 Splitters &amp; Overdrive</div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Bottom Controls Row (Outside Game Canvas) -->
+    <footer class="w-full max-w-2xl flex flex-wrap items-center justify-center gap-2 sm:gap-3 mt-1.5 z-20">
+        <button id="btnSpeed" class="imperial-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-amber-100 cursor-pointer">
+            ⚡ Speed: 1×
+        </button>
+        <button id="btnRecall" class="imperial-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-amber-100 cursor-pointer">
+            ↩ Recall Orbs
+        </button>
+        <button id="btnSound" class="imperial-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-amber-100 cursor-pointer">
+            🔊 Audio: On
+        </button>
+        <button id="btnRestart" class="imperial-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-amber-100 cursor-pointer">
+            🔄 Restart
+        </button>
+    </footer>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // =====================================================================
+        // 1. BOARD GEOMETRY, CONSTANTS & DOM REFERENCES
+        // =====================================================================
+        const COLS = 10;
+        const ROWS = 13;
+        const CELL = 44;
+        const LOGICAL_W = COLS * CELL; // 440
+        const TOP_OFFSET = 14;
+        const LOGICAL_H = 590;
+        const LAUNCH_Y = LOGICAL_H - 18;
+        const DANGER_ROW = 12;
+        const BALL_R = 5.5;
+        const BASE_BALL_SPEED = 560;
+        const MAX_PREVIEW_BOUNCES = 8;
+        const MAX_ACTIVE_BALLS = 95;
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const fxCanvas = document.getElementById('fxCanvas');
+        const fxCtx = fxCanvas.getContext('2d');
+        const boardWrapper = document.getElementById('boardWrapper');
+
+        const hudDynasty = document.getElementById('hudDynasty');
+        const hudSubtitle = document.getElementById('hudSubtitle');
+        const hudWave = document.getElementById('hudWave');
+        const hudScore = document.getElementById('hudScore');
+        const hudBalls = document.getElementById('hudBalls');
+        const hudMuses = document.getElementById('hudMuses');
+        const announcementBar = document.getElementById('announcementBar');
+
+        const gameOverModal = document.getElementById('gameOverModal');
+        const finalScoreEl = document.getElementById('finalScore');
+        const finalWaveEl = document.getElementById('finalWave');
+
+        const btnSpeed = document.getElementById('btnSpeed');
+        const btnRecall = document.getElementById('btnRecall');
+        const btnSound = document.getElementById('btnSound');
+        const btnRestart = document.getElementById('btnRestart');
+        const btnPlayAgain = document.getElementById('btnPlayAgain');
+
+        const spiritCards = {
+            dragon: document.getElementById('cardDragon'),
+            warrior: document.getElementById('cardWarrior'),
+            maiden: document.getElementById('cardMaiden'),
+            sage: document.getElementById('cardSage')
+        };
+
+        const portraitEls = {
+            dragon: {
+                img: document.getElementById('imgDragon'),
+                era: document.getElementById('eraDragon'),
+                role: document.getElementById('roleDragon'),
+                name: document.getElementById('nameDragon')
+            },
+            warrior: {
+                img: document.getElementById('imgWarrior'),
+                era: document.getElementById('eraWarrior'),
+                role: document.getElementById('roleWarrior'),
+                name: document.getElementById('nameWarrior')
+            },
+            maiden: {
+                img: document.getElementById('imgMaiden'),
+                era: document.getElementById('eraMaiden'),
+                role: document.getElementById('roleMaiden'),
+                name: document.getElementById('nameMaiden')
+            },
+            sage: {
+                img: document.getElementById('imgSage'),
+                era: document.getElementById('eraSage'),
+                role: document.getElementById('roleSage'),
+                name: document.getElementById('nameSage')
+            },
+            mobPrincess: {
+                chip: document.getElementById('mobPrincessChip'),
+                img: document.getElementById('mobPrincessImg'),
+                role: document.getElementById('mobPrincessRole'),
+                name: document.getElementById('mobPrincessName')
+            },
+            mobWarrior: {
+                chip: document.getElementById('mobWarriorChip'),
+                img: document.getElementById('mobWarriorImg'),
+                role: document.getElementById('mobWarriorRole'),
+                name: document.getElementById('mobWarriorName')
+            }
+        };
+
+        // =====================================================================
+        // 2. RESPONSIVE CANVAS SCALING & RECT CACHE
+        // =====================================================================
+        let boardRectCache = { left: 0, top: 0, width: LOGICAL_W, height: LOGICAL_H, right: LOGICAL_W, bottom: LOGICAL_H };
+
+        function resizeCanvases() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            // Board canvas (logical 440 x 590)
+            canvas.width = Math.round(LOGICAL_W * dpr);
+            canvas.height = Math.round(LOGICAL_H * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Full-viewport 3D FX overlay canvas
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            fxCanvas.width = Math.round(vw * dpr);
+            fxCanvas.height = Math.round(vh * dpr);
+            fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            boardRectCache = boardWrapper.getBoundingClientRect();
+        }
+
+        // =====================================================================
+        // 3. EVOLVING CHINESE DYNASTIES & 1920s SHANGHAI NOIR CAST (24 TOTAL)
+        // =====================================================================
+        const DYNASTIES = [
+            {
+                minWave: 1,
+                name: 'Tang Dynasty',
+                subtitle: 'Palace of the Crimson Lotus • 3D Skyfire & 8-Bounce Sightline',
+                glowA: 'rgba(185, 28, 28, 0.42)',
+                glowB: 'rgba(219, 39, 119, 0.25)',
+                glowC: 'rgba(245, 158, 11, 0.18)',
+                dragon: {
+                    img: 'https://images.pexels.com/photos/27033018/pexels-photo-27033018.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Tang Sovereign', role: 'Celestial Lung', name: 'JADE DRAGON', mood: 'noir-crimson'
+                },
+                warrior: {
+                    img: 'https://images.pexels.com/photos/35464784/pexels-photo-35464784.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Tang General', role: 'Imperial Vanguard', name: 'XUE RENGUI', mood: 'noir-gold'
+                }
+            },
+            {
+                minWave: 3,
+                name: '1928 Shanghai Bund',
+                subtitle: 'Velvet Jazz & Crimson Qipao • Film Noir Pinball Ricochet',
+                glowA: 'rgba(159, 18, 57, 0.44)',
+                glowB: 'rgba(217, 119, 6, 0.28)',
+                glowC: 'rgba(14, 165, 233, 0.18)',
+                dragon: {
+                    img: 'https://images.pexels.com/photos/1687678/pexels-photo-1687678.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Bund Syndicate', role: 'Neon Sovereign', name: 'GOLDEN DRAGON', mood: 'noir-gold'
+                },
+                warrior: {
+                    img: 'https://images.pexels.com/photos/2379005/pexels-photo-2379005.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: '1928 Enforcer', role: 'Shadow Inspector', name: 'CHEN WEI', mood: 'noir-silver'
+                }
+            },
+            {
+                minWave: 6,
+                name: 'Three Kingdoms',
+                subtitle: 'Red Cliffs Inferno • Warlords & Strategists',
+                glowA: 'rgba(220, 38, 38, 0.45)',
+                glowB: 'rgba(234, 88, 12, 0.28)',
+                glowC: 'rgba(250, 204, 21, 0.20)',
+                dragon: {
+                    img: 'https://images.pexels.com/photos/2346216/pexels-photo-2346216.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'War Sovereign', role: 'Flame Wyrm', name: 'SCARLET DRAGON', mood: 'noir-crimson'
+                },
+                warrior: {
+                    img: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Red Cliffs', role: 'Peerless Halberd', name: 'LU BU', mood: 'noir-crimson'
+                }
+            },
+            {
+                minWave: 9,
+                name: 'Midnight Jazz Club',
+                subtitle: 'Paramount Ballroom • Silk, Smoke & Sapphire Sparks',
+                glowA: 'rgba(88, 28, 135, 0.45)',
+                glowB: 'rgba(190, 24, 93, 0.30)',
+                glowC: 'rgba(34, 211, 238, 0.20)',
+                dragon: {
+                    img: 'https://images.pexels.com/photos/3155666/pexels-photo-3155666.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Noir Legend', role: 'Midnight Serpent', name: 'SAPPHIRE DRAGON', mood: 'noir-emerald'
+                },
+                warrior: {
+                    img: 'https://images.pexels.com/photos/1043474/pexels-photo-1043474.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Bund Noir', role: 'Tuxedo Assassin', name: 'LIANG ZHAO', mood: 'noir-silver'
+                }
+            },
+            {
+                minWave: 12,
+                name: 'Shang Mythos',
+                subtitle: 'Oracle Flames & Nine-Tailed Spirits',
+                glowA: 'rgba(190, 18, 60, 0.48)',
+                glowB: 'rgba(147, 51, 234, 0.30)',
+                glowC: 'rgba(251, 191, 36, 0.22)',
+                dragon: {
+                    img: 'https://images.pexels.com/photos/27033018/pexels-photo-27033018.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Ancient Myth', role: 'Oracle Sovereign', name: 'OBSIDIAN DRAGON', mood: 'noir-gold'
+                },
+                warrior: {
+                    img: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Shang Champion', role: 'Celestial Marshal', name: 'YANG JIAN', mood: 'noir-gold'
+                }
+            },
+            {
+                minWave: 15,
+                name: 'Nine Heavens Noir',
+                subtitle: 'Immortal Court • Overdrive 3D Skyfire',
+                glowA: 'rgba(219, 39, 119, 0.46)',
+                glowB: 'rgba(6, 182, 212, 0.28)',
+                glowC: 'rgba(253, 224, 71, 0.24)',
+                dragon: {
+                    img: 'https://images.pexels.com/photos/1687678/pexels-photo-1687678.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Nine Heavens', role: 'Astral Sovereign', name: 'IMPERIAL DRAGON', mood: 'noir-crimson'
+                },
+                warrior: {
+                    img: 'https://images.pexels.com/photos/35464784/pexels-photo-35464784.jpeg?auto=compress&cs=tinysrgb&w=600',
+                    era: 'Immortal Guard', role: 'Heavenly General', name: 'GUAN YU', mood: 'noir-crimson'
+                }
+            }
+        ];
+
+        const IMPERIAL_PRINCESSES = [
+            { img: 'https://images.pexels.com/photos/20341257/pexels-photo-20341257.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Tang Muse', role: 'Grand Silk Consort', name: 'YANG GUIFEI', mood: 'noir-crimson' },
+            { img: 'https://images.pexels.com/photos/1382731/pexels-photo-1382731.jpeg?auto=compress&cs=tinysrgb&w=600', tag: '1928 Shanghai', role: 'Crimson Qipao Songstress', name: 'MADAME MEI', mood: 'noir-gold' },
+            { img: 'https://images.pexels.com/photos/1858175/pexels-photo-1858175.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Three Kingdoms', role: 'Eclipse Enchantress', name: 'DIAOCHAN', mood: 'noir-crimson' },
+            { img: 'https://images.pexels.com/photos/1036623/pexels-photo-1036623.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Bund Noir', role: 'Velvet Jazz Siren', name: 'LILY CHEN', mood: 'noir-silver' },
+            { img: 'https://images.pexels.com/photos/1758144/pexels-photo-1758144.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Shang Mythos', role: 'Nine-Tailed Empress', name: 'EMPRESS DAJI', mood: 'noir-crimson' },
+            { img: 'https://images.pexels.com/photos/1130626/pexels-photo-1130626.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Moon Palace', role: 'Lunar Immortal', name: "CHANG'E", mood: 'noir-emerald' },
+            { img: 'https://images.pexels.com/photos/1542085/pexels-photo-1542085.jpeg?auto=compress&cs=tinysrgb&w=600', tag: '1926 Noir', role: 'Jade Lounge Heiress', name: 'SUZY WONG', mood: 'noir-gold' },
+            { img: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Imperial Court', role: 'Sovereign Phoenix', name: 'WU ZETIAN', mood: 'noir-crimson' },
+            { img: 'https://images.pexels.com/photos/1898555/pexels-photo-1898555.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Shanghai Noir', role: 'Midnight Pearl Diva', name: 'EVELYN LIN', mood: 'noir-silver' },
+            { img: 'https://images.pexels.com/photos/1468379/pexels-photo-1468379.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Han Legend', role: 'Autumn Silk Beauty', name: 'WANG ZHAOJUN', mood: 'noir-gold' },
+            { img: 'https://images.pexels.com/photos/1642228/pexels-photo-1642228.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Paramount Club', role: 'Scarlet Fan Dancer', name: 'RUBY ZHAO', mood: 'noir-crimson' },
+            { img: 'https://images.pexels.com/photos/1391498/pexels-photo-1391498.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Wu Kingdom', role: 'Lotus Blossom Muse', name: 'XI SHI', mood: 'noir-emerald' },
+            { img: 'https://images.pexels.com/photos/1587009/pexels-photo-1587009.jpeg?auto=compress&cs=tinysrgb&w=600', tag: '1929 Bund', role: 'Champagne Femme Fatale', name: 'VIVIAN WU', mood: 'noir-silver' },
+            { img: 'https://images.pexels.com/photos/1499327/pexels-photo-1499327.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Celestial Court', role: 'Golden Peony Princess', name: 'PRINCESS TAIPING', mood: 'noir-gold' },
+            { img: 'https://images.pexels.com/photos/1382734/pexels-photo-1382734.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Noir Syndicate', role: 'Emerald Silk Countess', name: 'JADE FANG', mood: 'noir-emerald' },
+            { img: 'https://images.pexels.com/photos/1065084/pexels-photo-1065084.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Nine Heavens', role: 'Starlight Empress', name: 'XIAO QIAO', mood: 'noir-crimson' }
+        ];
+
+        const WARRIOR_HEROINES = [
+            { img: 'https://images.pexels.com/photos/34262656/pexels-photo-34262656.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Shadow Art', role: 'Legendary Blade', name: 'HUA MULAN', mood: 'noir-silver' },
+            { img: 'https://images.pexels.com/photos/1926769/pexels-photo-1926769.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Three Kingdoms', role: 'Bow Princess', name: 'SUN SHANGXIANG', mood: 'noir-crimson' },
+            { img: 'https://images.pexels.com/photos/247322/pexels-photo-247322.jpeg?auto=compress&cs=tinysrgb&w=600', tag: '1928 Noir', role: 'Bund Spymaster', name: 'AGENT YAN', mood: 'noir-silver' },
+            { img: 'https://images.pexels.com/photos/1308881/pexels-photo-1308881.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Song Dynasty', role: 'Drum General', name: 'LIANG HONGYU', mood: 'noir-gold' },
+            { img: 'https://images.pexels.com/photos/1181686/pexels-photo-1181686.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Wuxia Legend', role: 'Crimson Saber', name: 'MU GUIYING', mood: 'noir-crimson' },
+            { img: 'https://images.pexels.com/photos/1848565/pexels-photo-1848565.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Shanghai Noir', role: 'Velvet Sharpshooter', name: 'LADY SHANG', mood: 'noir-gold' },
+            { img: 'https://images.pexels.com/photos/1181519/pexels-photo-1181519.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Ming Court', role: 'Silver Spear', name: 'QIN LIANGYU', mood: 'noir-emerald' },
+            { img: 'https://images.pexels.com/photos/1036622/pexels-photo-1036622.jpeg?auto=compress&cs=tinysrgb&w=600', tag: 'Astral Wuxia', role: 'Sword Immortal', name: 'NIE YINNIANG', mood: 'noir-silver' }
+        ];
+
+        // =====================================================================
+        // 4. SPATIAL PHYSICS-BASED WEB AUDIO ENGINE (HEADPHONE 3D STEREO)
+        // =====================================================================
+        const SoundEngine = {
+            ctx: null,
+            masterGain: null,
+            compressor: null,
+            reverbNode: null,
+            reverbGain: null,
+            noiseBuffer: null,
+            enabled: true,
+
+            // Pentatonic & Minor-Pentatonic Scales
+            scale: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00],
+            chimeScale: [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51, 1567.98],
+            downbeatScale: [220.00, 196.00, 174.61, 164.81, 146.83, 130.81, 110.00],
+
+            // Rolling impact history for rapid-sequence shakyness/flutter
+            recentHitTimes: [],
+            activeFlareVoices: 0,
+
+            // Zen Spa + Looming Tension Ambient Nodes
+            ambientStarted: false,
+            ambientMaster: null,
+            zenGain: null,
+            tensionGain: null,
+            tensionFilter: null,
+            zenBellTimer: 2.2,
+            guzhengTimer: 0.45,
+            guzhengStep: 0,
+            diziTimer: 3.4,
+
+            // WWII Propeller Squadron Continuous Drone Nodes
+            squadronStarted: false,
+            squadronMaster: null,
+            squadronFilter: null,
+            squadronPanner: null,
+            squadronEngines: [],
+            squadronChopLfo: null,
+            squadronChopDepth: null,
+            squadronWashGain: null,
+
+            ensure() {
+                if (!this.enabled) return null;
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return null;
+                    const c = new AudioCtx();
+                    this.ctx = c;
+
+                    // Dynamics compressor prevents clipping under 95-ball pachinko barrages
+                    this.compressor = c.createDynamicsCompressor();
+                    this.compressor.threshold.value = -14;
+                    this.compressor.knee.value = 18;
+                    this.compressor.ratio.value = 6;
+                    this.compressor.attack.value = 0.003;
+                    this.compressor.release.value = 0.14;
+
+                    this.masterGain = c.createGain();
+                    this.masterGain.gain.value = 0.92;
+                    this.masterGain.connect(this.compressor);
+                    this.compressor.connect(c.destination);
+
+                    // Procedural Palace Hall Reverb Impulse Response (~1.15s)
+                    const irLen = Math.floor(c.sampleRate * 1.15);
+                    const irBuf = c.createBuffer(2, irLen, c.sampleRate);
+                    for (let ch = 0; ch < 2; ch++) {
+                        const d = irBuf.getChannelData(ch);
+                        for (let i = 0; i < irLen; i++) {
+                            const decay = Math.pow(1 - i / irLen, 2.7);
+                            d[i] = (Math.random() * 2 - 1) * decay * 0.45;
+                        }
+                    }
+                    this.reverbNode = c.createConvolver();
+                    this.reverbNode.buffer = irBuf;
+                    this.reverbGain = c.createGain();
+                    this.reverbGain.gain.value = 0.34;
+                    this.reverbNode.connect(this.reverbGain);
+                    this.reverbGain.connect(this.masterGain);
+
+                    // Reusable 2-second white noise buffer for jets, impacts & explosions
+                    const nLen = Math.floor(c.sampleRate * 2.0);
+                    this.noiseBuffer = c.createBuffer(1, nLen, c.sampleRate);
+                    const nd = this.noiseBuffer.getChannelData(0);
+                    for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+                if (!this.ambientStarted) {
+                    this.startAmbientSoundtrack();
+                }
+                if (!this.squadronStarted) {
+                    this.startSquadronVoice();
+                }
+                return this.ctx;
+            },
+
+            setEnabled(flag) {
+                this.enabled = flag;
+                if (this.masterGain && this.ctx) {
+                    const now = this.ctx.currentTime;
+                    this.masterGain.gain.cancelScheduledValues(now);
+                    this.masterGain.gain.setTargetAtTime(flag ? 0.92 : 0.0001, now, 0.05);
+                }
+            },
+
+            // Exaggerated stereo headphone spatializer with pinball depth cue
+            // normX: -1 (left) to +1 (right), depth01: 0 (far top) to 1 (near bottom / close)
+            createSpatialBus(normX, depth01 = 0.5) {
+                const c = this.ctx;
+                const clampedX = Math.max(-1, Math.min(1, normX));
+                // Non-linear exaggeration curve pushes events wider into headphone earcups
+                const exagPan = Math.max(-1, Math.min(1, Math.sign(clampedX) * Math.pow(Math.abs(clampedX), 0.68) * 1.12));
+
+                const input = c.createGain();
+                const depthFilter = c.createBiquadFilter();
+                depthFilter.type = 'lowpass';
+                depthFilter.frequency.value = 2600 + depth01 * 13500; // Distant = warmer, Near = crisper
+
+                const distGain = c.createGain();
+                distGain.gain.value = 0.56 + depth01 * 0.56;
+
+                const panner = c.createStereoPanner();
+                panner.pan.value = exagPan;
+
+                // More reverb in the far back of the pinball table for clear depth perception
+                const wetSend = c.createGain();
+                wetSend.gain.value = 0.42 - depth01 * 0.28;
+
+                input.connect(depthFilter);
+                depthFilter.connect(distGain);
+                distGain.connect(panner);
+                panner.connect(this.masterGain);
+
+                distGain.connect(wetSend);
+                wetSend.connect(this.reverbNode);
+
+                return { input, panner, distGain, depthFilter };
+            },
+
+            boardToSpatial(bx, by) {
+                const normX = (bx / LOGICAL_W) * 2 - 1;
+                const depth01 = Math.max(0, Math.min(1, by / LOGICAL_H));
+                return { normX, depth01 };
+            },
+
+            screenToSpatial(sx, sy, sz = 0) {
+                const w = window.innerWidth || 1;
+                const h = window.innerHeight || 1;
+                const normX = (sx / w) * 2 - 1;
+                // Depth combines vertical pinball distance + 3D Z leap out of screen
+                const depth01 = Math.max(0.05, Math.min(1.2, (sy / h) * 0.72 + (sz / 420) * 0.55 + 0.15));
+                return { normX, depth01 };
+            },
+
+            // -----------------------------------------------------------------
+            // WWII PROPELLER SQUADRON STREAMING SOUND FOR ACTIVE BALLS
+            // -----------------------------------------------------------------
+            startSquadronVoice() {
+                const c = this.ctx;
+                if (!c || this.squadronStarted) return;
+                this.squadronStarted = true;
+
+                this.squadronMaster = c.createGain();
+                this.squadronMaster.gain.value = 0.0001;
+
+                // Depth lowpass filter + exaggerated headphone stereo panner
+                this.squadronFilter = c.createBiquadFilter();
+                this.squadronFilter.type = 'lowpass';
+                this.squadronFilter.frequency.value = 950;
+                this.squadronFilter.Q.value = 1.1;
+
+                this.squadronPanner = c.createStereoPanner();
+                this.squadronPanner.pan.value = 0;
+
+                // Propeller blade-chop AM stage
+                const chopGain = c.createGain();
+                chopGain.gain.value = 0.78;
+                this.squadronChopLfo = c.createOscillator();
+                this.squadronChopLfo.type = 'sine';
+                this.squadronChopLfo.frequency.value = 17.5;
+                this.squadronChopDepth = c.createGain();
+                this.squadronChopDepth.gain.value = 0.24;
+                this.squadronChopLfo.connect(this.squadronChopDepth);
+                this.squadronChopDepth.connect(chopGain.gain);
+                this.squadronChopLfo.start();
+
+                chopGain.connect(this.squadronFilter);
+                this.squadronFilter.connect(this.squadronMaster);
+                this.squadronMaster.connect(this.squadronPanner);
+                this.squadronPanner.connect(this.masterGain);
+
+                const wetSend = c.createGain();
+                wetSend.gain.value = 0.24;
+                this.squadronPanner.connect(wetSend);
+                wetSend.connect(this.reverbNode);
+
+                // 4 slightly detuned piston-engine oscillators (creates unmistakable B-17/fighter squadron throb)
+                const baseFreqs = [54.5, 67.8, 82.4, 103.5];
+                this.squadronEngines = baseFreqs.map((baseF, idx) => {
+                    const osc = c.createOscillator();
+                    const g = c.createGain();
+                    osc.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
+                    osc.frequency.value = baseF;
+                    g.gain.value = idx < 2 ? 0.26 : 0.16;
+
+                    // Subtle engine RPM wander so the formation sounds alive
+                    const drift = c.createOscillator();
+                    const driftG = c.createGain();
+                    drift.frequency.value = 0.35 + idx * 0.19;
+                    driftG.gain.value = 1.4 + idx * 0.5;
+                    drift.connect(driftG);
+                    driftG.connect(osc.frequency);
+
+                    osc.connect(g);
+                    g.connect(chopGain);
+                    osc.start();
+                    drift.start();
+                    return { osc, baseF };
+                });
+
+                // Filtered propeller air-wash / fuselage wind roar
+                if (this.noiseBuffer) {
+                    const washSrc = c.createBufferSource();
+                    washSrc.buffer = this.noiseBuffer;
+                    washSrc.loop = true;
+                    const washBp = c.createBiquadFilter();
+                    washBp.type = 'bandpass';
+                    washBp.frequency.value = 340;
+                    washBp.Q.value = 1.3;
+                    this.squadronWashGain = c.createGain();
+                    this.squadronWashGain.gain.value = 0.22;
+                    washSrc.connect(washBp);
+                    washBp.connect(this.squadronWashGain);
+                    this.squadronWashGain.connect(chopGain);
+                    washSrc.start();
+                }
+            },
+
+            updateSquadron(dt, gameState) {
+                if (!this.squadronStarted || !this.ctx || !this.enabled) return;
+                const now = this.ctx.currentTime;
+                const count = gameState.balls.length;
+
+                if (count === 0 || gameState.phase !== 'SHOOTING') {
+                    this.squadronMaster.gain.setTargetAtTime(0.0001, now, 0.14);
+                    return;
+                }
+
+                // Compute live squadron center-of-mass, vertical velocity (Doppler), & speed boost
+                let sumX = 0, sumY = 0, sumVy = 0, sumBoost = 0;
+                for (const b of gameState.balls) {
+                    sumX += b.x;
+                    sumY += b.y;
+                    sumVy += b.vy;
+                    sumBoost += b.speedBoost;
+                }
+                const avgX = sumX / count;
+                const avgY = sumY / count;
+                const avgVy = sumVy / count;
+                const avgBoost = sumBoost / count;
+
+                // Volume scales smoothly with squadron size (from 1 plane to a massive 60-ball armada)
+                const sizeFactor = Math.min(1, Math.log1p(count) / Math.log1p(28));
+                const targetGain = 0.045 + sizeFactor * 0.145;
+                this.squadronMaster.gain.setTargetAtTime(targetGain, now, 0.07);
+
+                // Exaggerated headphone stereo pan tracking the formation
+                const normX = (avgX / LOGICAL_W) * 2 - 1;
+                const exagPan = Math.max(-1, Math.min(1, Math.sign(normX) * Math.pow(Math.abs(normX), 0.72) * 1.1));
+                this.squadronPanner.pan.setTargetAtTime(exagPan, now, 0.05);
+
+                // Depth cue along the 5ft pinball playfield (far = muffled roar, near = bright prop buzz)
+                const depth01 = Math.max(0, Math.min(1, avgY / LOGICAL_H));
+                const cutoff = 420 + depth01 * 1250 + (avgBoost - 1) * 550;
+                this.squadronFilter.frequency.setTargetAtTime(cutoff, now, 0.06);
+
+                // Doppler pitch shift + speedBoost RPM climb
+                const doppler = 1 + Math.max(-0.12, Math.min(0.16, avgVy / 2800));
+                const rpmMult = (0.94 + (avgBoost - 1) * 0.65) * doppler;
+                for (const eng of this.squadronEngines) {
+                    eng.osc.frequency.setTargetAtTime(eng.baseF * rpmMult, now, 0.06);
+                }
+                this.squadronChopLfo.frequency.setTargetAtTime(14 + sizeFactor * 7 + (avgBoost - 1) * 10, now, 0.07);
+            },
+
+            // -----------------------------------------------------------------
+            // ZEN SPA BACKGROUND SOUNDTRACK + GUZHENG & BAMBOO FLUTE (AIMING)
+            // -----------------------------------------------------------------
+            startAmbientSoundtrack() {
+                const c = this.ctx;
+                if (!c || this.ambientStarted) return;
+                this.ambientStarted = true;
+
+                this.ambientMaster = c.createGain();
+                this.ambientMaster.gain.value = 0.16;
+                this.ambientMaster.connect(this.masterGain);
+
+                // Zen Spa Warm Drone (D2, A2, F#3, A3) with gentle breathing LFO
+                this.zenGain = c.createGain();
+                this.zenGain.gain.value = 0.42;
+                const zenFilter = c.createBiquadFilter();
+                zenFilter.type = 'lowpass';
+                zenFilter.frequency.value = 680;
+                this.zenGain.connect(zenFilter);
+                zenFilter.connect(this.ambientMaster);
+                zenFilter.connect(this.reverbNode);
+
+                const zenFreqs = [73.42, 110.00, 185.00, 220.00];
+                zenFreqs.forEach((f, idx) => {
+                    const osc = c.createOscillator();
+                    const g = c.createGain();
+                    const pan = c.createStereoPanner();
+                    osc.type = idx < 2 ? 'sine' : 'triangle';
+                    osc.frequency.value = f;
+                    g.gain.value = idx === 0 ? 0.28 : (idx === 1 ? 0.18 : 0.08);
+                    pan.pan.value = (idx % 2 === 0 ? -0.55 : 0.55);
+
+                    // Slow meditative breathing modulation
+                    const lfo = c.createOscillator();
+                    const lfoG = c.createGain();
+                    lfo.frequency.value = 0.08 + idx * 0.03;
+                    lfoG.gain.value = g.gain.value * 0.32;
+                    lfo.connect(lfoG);
+                    lfoG.connect(g.gain);
+
+                    osc.connect(g);
+                    g.connect(pan);
+                    pan.connect(this.zenGain);
+                    osc.start();
+                    lfo.start();
+                });
+
+                // Looming Tension Overtones (Deep sub-drone + ominous dissonant fifth/tritone)
+                this.tensionGain = c.createGain();
+                this.tensionGain.gain.value = 0.0001;
+                this.tensionFilter = c.createBiquadFilter();
+                this.tensionFilter.type = 'lowpass';
+                this.tensionFilter.frequency.value = 180;
+                this.tensionGain.connect(this.tensionFilter);
+                this.tensionFilter.connect(this.ambientMaster);
+
+                const tensionFreqs = [46.25, 65.41, 98.00, 138.59]; // Dark Gb1/C2/G2/Db3 looming chord
+                tensionFreqs.forEach((f, idx) => {
+                    const osc = c.createOscillator();
+                    const g = c.createGain();
+                    const pan = c.createStereoPanner();
+                    osc.type = idx === 0 ? 'sine' : 'sawtooth';
+                    osc.frequency.value = f;
+                    g.gain.value = idx === 0 ? 0.42 : 0.11;
+                    pan.pan.value = (idx % 2 === 0 ? -0.75 : 0.75);
+
+                    const beatLfo = c.createOscillator();
+                    const beatG = c.createGain();
+                    beatLfo.frequency.value = 0.22 + idx * 0.09;
+                    beatG.gain.value = idx === 0 ? 0.6 : 1.8;
+                    beatLfo.connect(beatG);
+                    beatG.connect(osc.frequency);
+
+                    osc.connect(g);
+                    g.connect(pan);
+                    pan.connect(this.tensionGain);
+                    osc.start();
+                    beatLfo.start();
+                });
+            },
+
+            updateAmbient(dt, gameState) {
+                if (!this.ambientStarted || !this.ctx || !this.enabled) return;
+                const now = this.ctx.currentTime;
+
+                // Compute board tension from high-HP blocks & proximity to bottom danger row
+                let totalHp = 0;
+                let highHpBlocks = 0;
+                let maxRow = 0;
+                for (const b of gameState.blocks) {
+                    totalHp += b.hp;
+                    if (b.hp >= 12) highHpBlocks++;
+                    if (b.row > maxRow) maxRow = b.row;
+                }
+                const proximity = Math.max(0, (maxRow - 4) / (DANGER_ROW - 4));
+                const hpPressure = Math.min(1, (totalHp / 260) * 0.6 + (highHpBlocks / 10) * 0.4);
+                const tension = Math.max(0, Math.min(1, proximity * 0.68 + hpPressure * 0.45));
+
+                const isAiming = (gameState.phase === 'AIMING');
+                const targetZen = isAiming ? 0.58 : 0.16;
+                const targetTension = tension * (isAiming ? 0.64 : 0.28);
+
+                this.zenGain.gain.setTargetAtTime(targetZen, now, 0.35);
+                this.tensionGain.gain.setTargetAtTime(Math.max(0.0001, targetTension), now, 0.4);
+                this.tensionFilter.frequency.setTargetAtTime(160 + tension * 440, now, 0.4);
+
+                // Richer Aiming Soundtrack: Guzheng Pentatonic Arpeggios, Bamboo Flute (Dizi) & Singing Bowls
+                if (isAiming) {
+                    this.zenBellTimer -= dt;
+                    if (this.zenBellTimer <= 0) {
+                        this.zenBellTimer = 2.4 + Math.random() * 2.2;
+                        this.playZenShimmer(tension);
+                    }
+
+                    this.guzhengTimer -= dt;
+                    if (this.guzhengTimer <= 0) {
+                        // Gentle flowing spa tempo with natural rubato
+                        this.guzhengTimer = (this.guzhengStep % 4 === 3) ? (0.68 + Math.random() * 0.22) : (0.34 + Math.random() * 0.09);
+                        this.playGuzhengNote(this.guzhengStep++, tension);
+                    }
+
+                    this.diziTimer -= dt;
+                    if (this.diziTimer <= 0) {
+                        this.diziTimer = 4.2 + Math.random() * 3.4;
+                        this.playDiziPhrase(tension);
+                    }
+                }
+            },
+
+            playGuzhengNote(step, tension = 0) {
+                const c = this.ctx;
+                if (!c || !this.enabled) return;
+                const now = c.currentTime;
+
+                // Serene D-major pentatonic vs mysterious D-minor/looming pentatonic under high tension
+                const sereneNotes = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00];
+                const tenseNotes  = [293.66, 311.13, 349.23, 440.00, 466.16, 587.33, 622.25, 698.46, 880.00];
+                const pool = tension > 0.62 ? tenseNotes : sereneNotes;
+
+                // Melodic arpeggio contour
+                const pattern = [0, 2, 3, 5, 4, 3, 2, 6, 5, 3, 1, 4, 5, 7, 6, 3];
+                const idx = pattern[step % pattern.length];
+                const freq = pool[idx];
+
+                const osc = c.createOscillator();
+                const harm = c.createOscillator();
+                const filt = c.createBiquadFilter();
+                const g = c.createGain();
+                const pan = c.createStereoPanner();
+
+                osc.type = 'sawtooth';
+                harm.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                harm.frequency.setValueAtTime(freq * 2, now);
+
+                // Pluck brightness sweep
+                filt.type = 'lowpass';
+                filt.frequency.setValueAtTime(2400 - tension * 600, now);
+                filt.frequency.exponentialRampToValueAtTime(340, now + 0.95);
+                filt.Q.value = 1.6;
+
+                g.gain.setValueAtTime(0.0008, now);
+                g.gain.linearRampToValueAtTime(0.052, now + 0.008);
+                g.gain.exponentialRampToValueAtTime(0.0006, now + 1.25);
+
+                const harmG = c.createGain();
+                harmG.gain.value = 0.25;
+                harm.connect(harmG);
+                harmG.connect(filt);
+                osc.connect(filt);
+                filt.connect(g);
+
+                // Wide stereo harp spread
+                pan.pan.value = Math.sin(step * 0.85) * 0.78;
+                g.connect(pan);
+                pan.connect(this.masterGain);
+                pan.connect(this.reverbNode);
+
+                osc.start(now);
+                harm.start(now);
+                osc.stop(now + 1.3);
+                harm.stop(now + 1.3);
+            },
+
+            playDiziPhrase(tension = 0) {
+                const c = this.ctx;
+                if (!c || !this.enabled) return;
+                const now = c.currentTime;
+
+                const notes = tension > 0.62
+                    ? [587.33, 698.46, 622.25, 523.25]
+                    : [587.33, 739.99, 880.00, 659.25, 587.33];
+                const n1 = notes[Math.floor(Math.random() * notes.length)];
+                const n2 = notes[Math.floor(Math.random() * notes.length)];
+                const dur = 1.9 + Math.random() * 0.9;
+
+                const osc = c.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(n1, now);
+                osc.frequency.exponentialRampToValueAtTime(n2, now + dur * 0.55);
+
+                // Expressive flute vibrato
+                const vib = c.createOscillator();
+                const vibG = c.createGain();
+                vib.frequency.value = 5.4;
+                vibG.gain.value = 6.5;
+                vib.connect(vibG);
+                vibG.connect(osc.frequency);
+
+                const g = c.createGain();
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.linearRampToValueAtTime(0.036, now + 0.35);
+                g.gain.setValueAtTime(0.032, now + dur * 0.65);
+                g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+
+                const pan = c.createStereoPanner();
+                pan.pan.value = (Math.random() * 2 - 1) * 0.72;
+
+                osc.connect(g);
+                g.connect(pan);
+                pan.connect(this.masterGain);
+                pan.connect(this.reverbNode);
+
+                // Subtle airy breath overtone
+                if (this.noiseBuffer) {
+                    const bSrc = c.createBufferSource();
+                    bSrc.buffer = this.noiseBuffer;
+                    const bp = c.createBiquadFilter();
+                    bp.type = 'bandpass';
+                    bp.frequency.value = n1 * 2.1;
+                    bp.Q.value = 6;
+                    const bG = c.createGain();
+                    bG.gain.setValueAtTime(0.0001, now);
+                    bG.gain.linearRampToValueAtTime(0.012, now + 0.35);
+                    bG.gain.exponentialRampToValueAtTime(0.0004, now + dur);
+                    bSrc.connect(bp);
+                    bp.connect(bG);
+                    bG.connect(pan);
+                    bSrc.start(now, Math.random() * 0.8, dur + 0.05);
+                }
+
+                osc.start(now);
+                vib.start(now);
+                osc.stop(now + dur + 0.05);
+                vib.stop(now + dur + 0.05);
+            },
+
+            playZenShimmer(tension = 0) {
+                const c = this.ctx;
+                if (!c || !this.enabled) return;
+                const now = c.currentTime;
+                const notes = tension > 0.65
+                    ? [293.66, 311.13, 440.00, 466.16]  // Slightly mysterious overtone notes
+                    : [440.00, 523.25, 587.33, 659.25, 880.00];
+                const freq = notes[Math.floor(Math.random() * notes.length)];
+
+                const osc = c.createOscillator();
+                const g = c.createGain();
+                const pan = c.createStereoPanner();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                pan.pan.value = (Math.random() * 2 - 1) * 0.85;
+
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.linearRampToValueAtTime(0.032, now + 0.14);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+
+                osc.connect(g);
+                g.connect(pan);
+                pan.connect(this.reverbNode);
+                pan.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 2.5);
+            },
+
+            // -----------------------------------------------------------------
+            // PHYSICS-BASED BLOCK IMPACT (HP PITCH, SPEED SHARPNESS, SHAKYNESS)
+            // -----------------------------------------------------------------
+            playBlockHit(bx, by, hp, speedFactor = 1.0) {
+                const c = this.ensure();
+                if (!c) return;
+                const now = c.currentTime;
+
+                // Track rapid-sequence impact density within last 145ms for shaky flutter
+                this.recentHitTimes.push(now);
+                while (this.recentHitTimes.length > 0 && now - this.recentHitTimes[0] > 0.145) {
+                    this.recentHitTimes.shift();
+                }
+                const rapidDensity = Math.min(1, Math.max(0, (this.recentHitTimes.length - 1) / 6));
+
+                const { normX, depth01 } = this.boardToSpatial(bx, by);
+                const bus = this.createSpatialBus(normX, depth01);
+
+                // Higher HP = deeper wooden/stone thud; Lower HP = higher crystalline ping
+                const hpNorm = Math.min(1, Math.log1p(Math.max(1, hp)) / Math.log1p(45));
+                const baseFreq = 980 * Math.pow(0.11, hpNorm); // ~980Hz at HP=1 down to ~108Hz at HP=45+
+                const sharpFactor = Math.max(0.85, Math.min(1.65, speedFactor));
+
+                // 1. Resonant Body Tone (Thud -> Ping)
+                const osc = c.createOscillator();
+                const bodyGain = c.createGain();
+                osc.type = hp > 10 ? 'triangle' : 'sine';
+                const startFreq = baseFreq * (1 + 0.14 * sharpFactor);
+                const endFreq = baseFreq * (hp > 8 ? 0.62 : 0.94);
+                const dur = hp > 12 ? 0.14 : 0.085;
+
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(48, endFreq), now + dur);
+
+                // Rapid-sequence shakyness: FM flutter + tremolo when multiple balls strike rapidly
+                if (rapidDensity > 0.08) {
+                    const shakeLfo = c.createOscillator();
+                    const shakeAmt = c.createGain();
+                    shakeLfo.frequency.value = 32 + rapidDensity * 24 + Math.random() * 10;
+                    shakeAmt.gain.value = baseFreq * (0.045 + rapidDensity * 0.09);
+                    shakeLfo.connect(shakeAmt);
+                    shakeAmt.connect(osc.frequency);
+                    shakeLfo.start(now);
+                    shakeLfo.stop(now + dur + 0.03);
+                }
+
+                bodyGain.gain.setValueAtTime(0.001, now);
+                bodyGain.gain.linearRampToValueAtTime(0.13 * Math.min(1.25, sharpFactor), now + 0.003);
+                bodyGain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+                osc.connect(bodyGain);
+                bodyGain.connect(bus.input);
+                osc.start(now);
+                osc.stop(now + dur + 0.02);
+
+                // 2. Speed-Modulated Sharp Impact Transient (faster ball = brighter, snappier crack)
+                if (this.noiseBuffer) {
+                    const nSrc = c.createBufferSource();
+                    nSrc.buffer = this.noiseBuffer;
+                    const bp = c.createBiquadFilter();
+                    bp.type = 'bandpass';
+                    bp.frequency.value = (650 + (1 - hpNorm) * 1800) * sharpFactor;
+                    bp.Q.value = 1.8 + sharpFactor * 1.4;
+
+                    const nGain = c.createGain();
+                    const clickAmp = 0.04 + (sharpFactor - 0.8) * 0.11;
+                    nGain.gain.setValueAtTime(Math.max(0.02, clickAmp), now);
+                    nGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.028);
+
+                    nSrc.connect(bp);
+                    bp.connect(nGain);
+                    nGain.connect(bus.input);
+                    nSrc.start(now, Math.random() * 1.2, 0.035);
+                }
+            },
+
+            // Crystalline / Ceramic Shatter when a block reaches HP = 0
+            playBlockShatter(bx, by, speedFactor = 1.0) {
+                const c = this.ensure();
+                if (!c) return;
+                const now = c.currentTime;
+                const { normX, depth01 } = this.boardToSpatial(bx, by);
+                const bus = this.createSpatialBus(normX, depth01);
+
+                // Crisp high-frequency shatter burst
+                if (this.noiseBuffer) {
+                    const src = c.createBufferSource();
+                    src.buffer = this.noiseBuffer;
+                    const hp = c.createBiquadFilter();
+                    hp.type = 'highpass';
+                    hp.frequency.value = 2200 * Math.min(1.4, speedFactor);
+                    const g = c.createGain();
+                    g.gain.setValueAtTime(0.15, now);
+                    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
+                    src.connect(hp);
+                    hp.connect(g);
+                    g.connect(bus.input);
+                    src.start(now, Math.random() * 1.1, 0.16);
+                }
+
+                // 5 staggered glass/jade shard pings scattering left & right in stereo
+                for (let i = 0; i < 5; i++) {
+                    const delay = i * 0.016 + Math.random() * 0.014;
+                    const shardOsc = c.createOscillator();
+                    const shardG = c.createGain();
+                    const shardPan = c.createStereoPanner();
+                    shardOsc.type = i % 2 === 0 ? 'sine' : 'triangle';
+                    const f = 1450 + Math.random() * 2600;
+                    shardOsc.frequency.setValueAtTime(f, now + delay);
+                    shardOsc.frequency.exponentialRampToValueAtTime(f * 0.86, now + delay + 0.11);
+
+                    shardPan.pan.value = Math.max(-1, Math.min(1, normX + (Math.random() - 0.5) * 0.7));
+                    shardG.gain.setValueAtTime(0.055, now + delay);
+                    shardG.gain.exponentialRampToValueAtTime(0.0006, now + delay + 0.11);
+
+                    shardOsc.connect(shardG);
+                    shardG.connect(shardPan);
+                    shardPan.connect(this.masterGain);
+                    shardPan.connect(this.reverbNode);
+                    shardOsc.start(now + delay);
+                    shardOsc.stop(now + delay + 0.13);
+                }
+            },
+
+            // -----------------------------------------------------------------
+            // 3D-TRACKED JET AIRPLANE & SHRIEKING BOMB FIREWORK FLARE VOICES
+            // -----------------------------------------------------------------
+            startFlareStreakVoice(sx, sy, sz = 10) {
+                const c = this.ensure();
+                if (!c || !this.noiseBuffer || this.activeFlareVoices >= 4) return null;
+                this.activeFlareVoices++;
+
+                const now = c.currentTime;
+                const { normX, depth01 } = this.screenToSpatial(sx, sy, sz);
+
+                const panner = c.createStereoPanner();
+                panner.pan.value = Math.max(-1, Math.min(1, Math.sign(normX) * Math.pow(Math.abs(normX), 0.7) * 1.1));
+                const masterG = c.createGain();
+                masterG.gain.setValueAtTime(0.001, now);
+                masterG.gain.linearRampToValueAtTime(0.085, now + 0.04);
+
+                masterG.connect(panner);
+                panner.connect(this.masterGain);
+                panner.connect(this.reverbNode);
+
+                // Layer 1: Jet Airplane Roar / Whoosh (looped bandpass noise)
+                const jetSrc = c.createBufferSource();
+                jetSrc.buffer = this.noiseBuffer;
+                jetSrc.loop = true;
+                const jetFilter = c.createBiquadFilter();
+                jetFilter.type = 'bandpass';
+                jetFilter.frequency.value = 620 + depth01 * 500;
+                jetFilter.Q.value = 2.2;
+                const jetGain = c.createGain();
+                jetGain.gain.value = 0.72;
+                jetSrc.connect(jetFilter);
+                jetFilter.connect(jetGain);
+                jetGain.connect(masterG);
+                jetSrc.start(now, Math.random());
+
+                // Layer 2: Shrieking Bomb Whistle (Doppler-shifted screaming tone)
+                const shriekOsc = c.createOscillator();
+                shriekOsc.type = 'sawtooth';
+                const baseShriek = 1150 + Math.random() * 650;
+                shriekOsc.frequency.setValueAtTime(baseShriek, now);
+                const shriekFilter = c.createBiquadFilter();
+                shriekFilter.type = 'bandpass';
+                shriekFilter.frequency.value = baseShriek * 1.15;
+                shriekFilter.Q.value = 5.5;
+                const shriekGain = c.createGain();
+                shriekGain.gain.value = 0.24;
+                shriekOsc.connect(shriekFilter);
+                shriekFilter.connect(shriekGain);
+                shriekGain.connect(masterG);
+                shriekOsc.start(now);
+
+                let stopped = false;
+                return {
+                    update: (x, y, z, vz) => {
+                        if (stopped || !this.ctx) return;
+                        const t = this.ctx.currentTime;
+                        const sp = this.screenToSpatial(x, y, z);
+                        const pan = Math.max(-1, Math.min(1, Math.sign(sp.normX) * Math.pow(Math.abs(sp.normX), 0.68) * 1.15));
+                        panner.pan.setTargetAtTime(pan, t, 0.025);
+                        masterG.gain.setTargetAtTime(0.045 + sp.depth01 * 0.075, t, 0.03);
+
+                        // Doppler shift: approaching viewer (vz > 0) raises shriek & jet pitch
+                        const doppler = 1 + Math.max(-0.3, Math.min(0.45, vz / 520));
+                        shriekOsc.frequency.setTargetAtTime(baseShriek * doppler, t, 0.03);
+                        shriekFilter.frequency.setTargetAtTime(baseShriek * doppler * 1.1, t, 0.03);
+                        jetFilter.frequency.setTargetAtTime(540 + sp.depth01 * 1050 * doppler, t, 0.03);
+                    },
+                    stop: () => {
+                        if (stopped || !this.ctx) return;
+                        stopped = true;
+                        this.activeFlareVoices = Math.max(0, this.activeFlareVoices - 1);
+                        const t = this.ctx.currentTime;
+                        try {
+                            masterG.gain.cancelScheduledValues(t);
+                            masterG.gain.setTargetAtTime(0.0001, t, 0.025);
+                            jetSrc.stop(t + 0.1);
+                            shriekOsc.stop(t + 0.1);
+                        } catch (_) {}
+                    }
+                };
+            },
+
+            // 3D-Localized Primary (1), Secondary (2), and Tertiary (3) Firework Explosions
+            playFireworkExplosion(sx, sy, sz = 40, stage = 1, tier = 2) {
+                const c = this.ensure();
+                if (!c || !this.noiseBuffer) return;
+                const now = c.currentTime;
+                const { normX, depth01 } = this.screenToSpatial(sx, sy, sz);
+                const bus = this.createSpatialBus(normX, depth01);
+
+                if (stage === 1) {
+                    // Primary Explosion: Deep chest-thump + wide burst crackle
+                    const boom = c.createOscillator();
+                    const boomG = c.createGain();
+                    boom.type = 'sine';
+                    boom.frequency.setValueAtTime(118 + tier * 6, now);
+                    boom.frequency.exponentialRampToValueAtTime(32, now + 0.24);
+                    boomG.gain.setValueAtTime(Math.min(0.24, 0.11 + tier * 0.02), now);
+                    boomG.gain.exponentialRampToValueAtTime(0.0008, now + 0.26);
+                    boom.connect(boomG);
+                    boomG.connect(bus.input);
+                    boom.start(now);
+                    boom.stop(now + 0.28);
+
+                    const nSrc = c.createBufferSource();
+                    nSrc.buffer = this.noiseBuffer;
+                    const lp = c.createBiquadFilter();
+                    lp.type = 'bandpass';
+                    lp.frequency.value = 650 + tier * 150;
+                    lp.Q.value = 0.85;
+                    const nG = c.createGain();
+                    nG.gain.setValueAtTime(Math.min(0.22, 0.09 + tier * 0.02), now);
+                    nG.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
+                    nSrc.connect(lp);
+                    lp.connect(nG);
+                    nG.connect(bus.input);
+                    nSrc.start(now, Math.random() * 1.1, 0.25);
+                } else if (stage === 2) {
+                    // Secondary Burst: Mid-range crisp flower pop
+                    const nSrc = c.createBufferSource();
+                    nSrc.buffer = this.noiseBuffer;
+                    const bp = c.createBiquadFilter();
+                    bp.type = 'bandpass';
+                    bp.frequency.value = 1450 + Math.random() * 600;
+                    bp.Q.value = 1.6;
+                    const nG = c.createGain();
+                    nG.gain.setValueAtTime(0.11, now);
+                    nG.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
+                    nSrc.connect(bp);
+                    bp.connect(nG);
+                    nG.connect(bus.input);
+                    nSrc.start(now, Math.random() * 1.1, 0.16);
+                } else {
+                    // Tertiary Crackle: Sparkling willow micro-pops scattered across stereo
+                    for (let k = 0; k < 4; k++) {
+                        const d = k * 0.032 + Math.random() * 0.025;
+                        const popSrc = c.createBufferSource();
+                        popSrc.buffer = this.noiseBuffer;
+                        const hp = c.createBiquadFilter();
+                        hp.type = 'highpass';
+                        hp.frequency.value = 2800 + Math.random() * 1800;
+                        const pG = c.createGain();
+                        pG.gain.setValueAtTime(0.065, now + d);
+                        pG.gain.exponentialRampToValueAtTime(0.0006, now + d + 0.045);
+                        const pan = c.createStereoPanner();
+                        pan.pan.value = Math.max(-1, Math.min(1, normX + (Math.random() - 0.5) * 0.9));
+                        popSrc.connect(hp);
+                        hp.connect(pG);
+                        pG.connect(pan);
+                        pan.connect(this.masterGain);
+                        popSrc.start(now + d, Math.random() * 1.2, 0.055);
+                    }
+                }
+            },
+
+            // -----------------------------------------------------------------
+            // TURN-END MUSICAL STINGERS (UPBEAT CHIMES vs DOWNBEAT STRINGS)
+            // -----------------------------------------------------------------
+            playUpbeatChimes() {
+                const c = this.ensure();
+                if (!c) return;
+                const now = c.currentTime;
+                const pattern = [0, 2, 3, 5, 4, 6, 7, 8];
+                pattern.forEach((idx, step) => {
+                    const t = now + step * 0.088;
+                    const freq = this.chimeScale[idx % this.chimeScale.length];
+                    const osc = c.createOscillator();
+                    const over = c.createOscillator();
+                    const g = c.createGain();
+                    const pan = c.createStereoPanner();
+
+                    osc.type = 'sine';
+                    over.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, t);
+                    over.frequency.setValueAtTime(freq * 2.756, t); // Metallic bell harmonic
+
+                    pan.pan.value = ((step / (pattern.length - 1)) * 2 - 1) * 0.85;
+                    g.gain.setValueAtTime(0.001, t);
+                    g.gain.linearRampToValueAtTime(0.085, t + 0.006);
+                    g.gain.exponentialRampToValueAtTime(0.0006, t + 0.72);
+
+                    const overG = c.createGain();
+                    overG.gain.value = 0.22;
+                    over.connect(overG);
+                    overG.connect(g);
+                    osc.connect(g);
+                    g.connect(pan);
+                    pan.connect(this.masterGain);
+                    pan.connect(this.reverbNode);
+
+                    osc.start(t);
+                    over.start(t);
+                    osc.stop(t + 0.75);
+                    over.stop(t + 0.75);
+                });
+            },
+
+            playDownbeatStrings() {
+                const c = this.ensure();
+                if (!c) return;
+                const now = c.currentTime;
+
+                // 1. Low Bowed String Bass Note (Cello / Erhu resonant sawtooth with slow bow swell)
+                const bowOsc = c.createOscillator();
+                const bowFilter = c.createBiquadFilter();
+                const bowGain = c.createGain();
+                const bowPan = c.createStereoPanner();
+                bowOsc.type = 'sawtooth';
+                bowOsc.frequency.setValueAtTime(73.42, now); // Low D2
+                bowOsc.frequency.linearRampToValueAtTime(65.41, now + 1.35); // Slow mournful slide to C2
+
+                // Subtle bow vibrato
+                const vib = c.createOscillator();
+                const vibG = c.createGain();
+                vib.frequency.value = 4.8;
+                vibG.gain.value = 1.2;
+                vib.connect(vibG);
+                vibG.connect(bowOsc.frequency);
+
+                bowFilter.type = 'lowpass';
+                bowFilter.frequency.setValueAtTime(240, now);
+                bowFilter.frequency.linearRampToValueAtTime(420, now + 0.45);
+                bowFilter.frequency.linearRampToValueAtTime(160, now + 1.5);
+                bowFilter.Q.value = 2.4;
+
+                bowGain.gain.setValueAtTime(0.0001, now);
+                bowGain.gain.linearRampToValueAtTime(0.15, now + 0.36);
+                bowGain.gain.exponentialRampToValueAtTime(0.0008, now + 1.65);
+
+                bowPan.pan.value = -0.35;
+                bowOsc.connect(bowFilter);
+                bowFilter.connect(bowGain);
+                bowGain.connect(bowPan);
+                bowPan.connect(this.masterGain);
+                bowPan.connect(this.reverbNode);
+                bowOsc.start(now);
+                vib.start(now);
+                bowOsc.stop(now + 1.7);
+                vib.stop(now + 1.7);
+
+                // 2. Downbeat Plucked String Notes (Guqin / Pipa descending plucks)
+                const pluckIdx = [0, 1, 3, 5];
+                pluckIdx.forEach((idx, i) => {
+                    const t = now + 0.08 + i * 0.24;
+                    const freq = this.downbeatScale[idx];
+                    const pOsc = c.createOscillator();
+                    const pFilt = c.createBiquadFilter();
+                    const pGain = c.createGain();
+                    const pPan = c.createStereoPanner();
+
+                    pOsc.type = 'sawtooth';
+                    pOsc.frequency.setValueAtTime(freq, t);
+                    pOsc.frequency.exponentialRampToValueAtTime(freq * 0.985, t + 0.42);
+
+                    pFilt.type = 'lowpass';
+                    pFilt.frequency.setValueAtTime(1600, t);
+                    pFilt.frequency.exponentialRampToValueAtTime(260, t + 0.38);
+
+                    pGain.gain.setValueAtTime(0.001, t);
+                    pGain.gain.linearRampToValueAtTime(0.09, t + 0.005);
+                    pGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.46);
+
+                    pPan.pan.value = 0.55 - i * 0.32;
+                    pOsc.connect(pFilt);
+                    pFilt.connect(pGain);
+                    pGain.connect(pPan);
+                    pPan.connect(this.masterGain);
+                    pPan.connect(this.reverbNode);
+                    pOsc.start(t);
+                    pOsc.stop(t + 0.5);
+                });
+            },
+
+            tone(freq, dur = 0.09, type = 'triangle', gainVal = 0.08, slideTo = null, normX = 0) {
+                const c = this.ensure();
+                if (!c) return;
+                const now = c.currentTime;
+                const osc = c.createOscillator();
+                const g = c.createGain();
+                const pan = c.createStereoPanner();
+                pan.pan.value = Math.max(-1, Math.min(1, normX));
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+                g.gain.setValueAtTime(gainVal, now);
+                g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+                osc.connect(g);
+                g.connect(pan);
+                pan.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + dur + 0.01);
+            },
+
+            playTreat(hits = 1, bx = LOGICAL_W / 2) {
+                const idx = Math.min(this.scale.length - 1, 3 + hits);
+                const normX = ((bx / LOGICAL_W) * 2 - 1) * 1.1;
+                this.tone(this.scale[idx], 0.14, 'sine', 0.09, this.scale[idx] * 1.25, normX);
+            },
+
+            playSplit(bx = LOGICAL_W / 2) {
+                const normX = ((bx / LOGICAL_W) * 2 - 1) * 1.1;
+                this.tone(659.25, 0.12, 'sawtooth', 0.055, 987.77, normX);
+            },
+
+            playDragonRoar(bx = LOGICAL_W / 2) {
+                const normX = ((bx / LOGICAL_W) * 2 - 1) * 1.1;
+                this.tone(145, 0.42, 'sawtooth', 0.1, 68, normX);
+                this.tone(220, 0.3, 'triangle', 0.075, 105, -normX * 0.5);
+            },
+
+            playMuseUnlock() {
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((n, i) => {
+                    setTimeout(() => this.tone(n, 0.18, 'sine', 0.07, null, (i - 1.5) * 0.5), i * 65);
+                });
+            }
+        };
+
+        // =====================================================================
+        // 5. GAME STATE
+        // =====================================================================
+        let nextEntityId = 1;
+
+        const state = {
+            phase: 'AIMING', // 'AIMING' | 'SHOOTING' | 'DESCENDING' | 'GAMEOVER'
+            wave: 1,
+            score: 0,
+            ballCount: 10,
+            pendingExtraBalls: 0,
+            blocksBroken: 0,
+            speedMult: 1,
+
+            dynastyIndex: 0,
+            princessIndex: 0,
+            heroineIndex: 0,
+            musesUnlocked: 2,
+            nextMuseBlockThreshold: 3,
+
+            launchX: LOGICAL_W / 2,
+            nextLaunchX: null,
+
+            // Aiming controls (drag side-to-side, release to shoot)
+            isDragging: false,
+            dragStartX: 0,
+            aimAngle: -Math.PI / 2, // radians (-PI+0.16 .. -0.16)
+            previewPath: [],
+
+            // Volley emission queue
+            volleyRemaining: 0,
+            volleyTimer: 0,
+            volleyAngle: -Math.PI / 2,
+
+            // Active entities on the board
+            blocks: [],
+            pickups: [],     // +1, +2, +3 treats & x2, x3 mystic splitters
+            balls: [],
+            particles: [],
+            floatingTexts: [],
+            ambientPetals: [],
+            beamEffects: [],
+
+            // Full-viewport 3D perspective fireworks, flares & animated dragons
+            skyFlares: [],
+            skySparks: [],
+            skyRings: [],
+            secondaryBursts: [],
+            dragons: [],
+
+            // Dynamic field illumination & 3D physics-based ember fires + smoke
+            boardLights: [],
+            boardFires: [],
+            firePlumes: [],
+            smokeWisps: [],
+
+            // Turn performance tracking for upbeat chimes vs downbeat strings
+            turnStartTotalHp: 0,
+            turnStartBlocks: 0,
+
+            turnFever: 0,
+            feverFlash: 0,
+            shakeTime: 0,
+            shakeIntensity: 0,
+            descendProgress: 0,
+            hitCombo: 0
+        };
+
+        // =====================================================================
+        // 6. DYNASTY & SHANGHAI NOIR PORTRAIT MANAGEMENT
+        // =====================================================================
+        let spiritTimers = {};
+
+        function triggerCourtSpirit(slotKey, message) {
+            if (message) announcementBar.textContent = message;
+            const card = spiritCards[slotKey];
+            if (!card) return;
+            card.classList.add('spirit-active');
+            clearTimeout(spiritTimers[slotKey]);
+            spiritTimers[slotKey] = setTimeout(() => {
+                card.classList.remove('spirit-active');
+            }, 950);
+        }
+
+        function swapPortrait(slotKey, data) {
+            const card = spiritCards[slotKey];
+            const els = portraitEls[slotKey];
+            if (!els || !data) return;
+
+            if (card) {
+                card.classList.add('swapping');
+                card.classList.remove('muse-reveal', 'noir-gold', 'noir-crimson', 'noir-emerald', 'noir-silver');
+            }
+            setTimeout(() => {
+                if (els.img && data.img) els.img.src = data.img;
+                if (els.era && (data.era || data.tag)) els.era.textContent = data.era || data.tag;
+                if (els.role && data.role) els.role.textContent = data.role;
+                if (els.name && data.name) els.name.textContent = data.name;
+                if (card) {
+                    if (data.mood) card.classList.add(data.mood);
+                    card.classList.remove('swapping');
+                    void card.offsetWidth;
+                    card.classList.add('muse-reveal');
+                }
+            }, 140);
+
+            if (slotKey === 'maiden') {
+                portraitEls.mobPrincess.img.src = data.img;
+                portraitEls.mobPrincess.role.textContent = data.role;
+                portraitEls.mobPrincess.name.textContent = data.name;
+                portraitEls.mobPrincess.chip.classList.add('spirit-active');
+                setTimeout(() => portraitEls.mobPrincess.chip.classList.remove('spirit-active'), 900);
+            } else if (slotKey === 'warrior') {
+                portraitEls.mobWarrior.img.src = data.img;
+                portraitEls.mobWarrior.role.textContent = data.role;
+                portraitEls.mobWarrior.name.textContent = data.name;
+                portraitEls.mobWarrior.chip.classList.add('spirit-active');
+                setTimeout(() => portraitEls.mobWarrior.chip.classList.remove('spirit-active'), 900);
+            }
+        }
+
+        function applyDynastyForWave(wave, announce = false) {
+            let idx = 0;
+            for (let i = 0; i < DYNASTIES.length; i++) {
+                if (wave >= DYNASTIES[i].minWave) idx = i;
+            }
+            const changed = (idx !== state.dynastyIndex);
+            state.dynastyIndex = idx;
+            const d = DYNASTIES[idx];
+
+            hudDynasty.textContent = d.name;
+            hudSubtitle.textContent = d.subtitle;
+            document.documentElement.style.setProperty('--glow-a', d.glowA);
+            document.documentElement.style.setProperty('--glow-b', d.glowB);
+            document.documentElement.style.setProperty('--glow-c', d.glowC);
+
+            if (changed || !announce) {
+                swapPortrait('dragon', d.dragon);
+                swapPortrait('warrior', d.warrior);
+                if (changed && announce) {
+                    SoundEngine.playMuseUnlock();
+                    triggerCourtSpirit('warrior', `🏯 NEW ERA ENTERED: ${d.name.toUpperCase()} — ${d.warrior.name} commands the court!`);
+                    launchSkySalute(5, 'imperial');
+                }
+            }
+        }
+
+        function checkMuseReveal(forceNow = false) {
+            if (!forceNow && state.blocksBroken < state.nextMuseBlockThreshold) return;
+            if (!forceNow) {
+                // Rotate glamorous Shanghai Noir & Classical Chinese characters frequently!
+                state.nextMuseBlockThreshold += 3 + Math.min(3, Math.floor(state.wave / 4));
+            }
+
+            const revealPrincess = forceNow ? true : (state.musesUnlocked % 3 !== 0);
+            state.musesUnlocked = Math.min(
+                IMPERIAL_PRINCESSES.length + WARRIOR_HEROINES.length,
+                state.musesUnlocked + 1
+            );
+
+            if (revealPrincess) {
+                state.princessIndex = (state.princessIndex + 1) % IMPERIAL_PRINCESSES.length;
+                const p = IMPERIAL_PRINCESSES[state.princessIndex];
+                swapPortrait('maiden', p);
+                SoundEngine.playMuseUnlock();
+                triggerCourtSpirit('maiden', `✨ ${p.tag.toUpperCase()}: ${p.name} — ${p.role}!`);
+                launchSkySalute(3, 'lotus');
+            } else {
+                state.heroineIndex = (state.heroineIndex + 1) % WARRIOR_HEROINES.length;
+                const h = WARRIOR_HEROINES[state.heroineIndex];
+                swapPortrait('sage', h);
+                SoundEngine.playMuseUnlock();
+                triggerCourtSpirit('sage', `⚔️ ${h.tag.toUpperCase()}: ${h.name} — ${h.role}!`);
+                launchSkySalute(3, 'mystic');
+            }
+            updateHUD();
+        }
+
+        function updateHUD() {
+            hudWave.textContent = String(state.wave);
+            hudScore.textContent = state.score.toLocaleString();
+            hudBalls.textContent = String(state.ballCount + state.pendingExtraBalls);
+            hudMuses.textContent = `${state.musesUnlocked}/${IMPERIAL_PRINCESSES.length + WARRIOR_HEROINES.length}`;
+        }
+
+        // =====================================================================
+        // 7. 3D PERSPECTIVE FIREWORKS, FIELD LIGHTING, EMBER FIRES & DRAGONS
+        // =====================================================================
+        const FIREWORK_PALETTES = {
+            imperial: ['#fef08a', '#fbbf24', '#f43f5e', '#fb7185', '#ffffff'],
+            lotus:    ['#fbcfe8', '#f472b6', '#ec4899', '#fef08a', '#ff80b5'],
+            mystic:   ['#cffafe', '#22d3ee', '#818cf8', '#c084fc', '#fef08a'],
+            dragon:   ['#fef08a', '#fb923c', '#ef4444', '#f59e0b', '#ffffff'],
+            clutch:   ['#ffffff', '#fef08a', '#f43f5e', '#e879f9', '#38bdf8']
+        };
+
+        const CAM_FOCAL = 620; // Virtual 3D camera distance in front of the playing field (z = 0)
+
+        function project3D(x, y, z) {
+            const cx = window.innerWidth * 0.5;
+            const cy = window.innerHeight * 0.5;
+            const denom = Math.max(70, CAM_FOCAL - z);
+            const scale = CAM_FOCAL / denom;
+            return {
+                x: cx + (x - cx) * scale,
+                y: cy + (y - cy) * scale,
+                scale
+            };
+        }
+
+        function screenToBoard(sx, sy) {
+            const rect = boardRectCache;
+            if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+            if (sx < rect.left || sx > rect.right || sy < rect.top || sy > rect.bottom) return null;
+
+            // Invert steep pinball trapezoidal foreshortening (narrower at far top, wider at near bottom)
+            const vProj = (sy - rect.top) / rect.height;
+            const yNorm = Math.pow(Math.max(0, Math.min(1, vProj)), 0.82);
+            const rowWidthScale = 0.64 + 0.36 * yNorm;
+            const cx = rect.left + rect.width * 0.5;
+            const halfRowW = (rect.width * 0.5) * rowWidthScale;
+            const xNorm = (sx - (cx - halfRowW)) / (halfRowW * 2);
+            if (xNorm < 0 || xNorm > 1) return null;
+
+            return {
+                x: xNorm * LOGICAL_W,
+                y: yNorm * LOGICAL_H
+            };
+        }
+
+        function boardToScreen(bx, by) {
+            const rect = boardRectCache;
+            if (!rect || rect.width <= 0 || rect.height <= 0) {
+                return { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
+            }
+            const xNorm = bx / LOGICAL_W;
+            const yNorm = Math.max(0, Math.min(1, by / LOGICAL_H));
+            // Match the pinball perspective taper so 3D fires & fireworks anchor right onto the tilted blocks
+            const rowWidthScale = 0.70 + 0.30 * yNorm;
+            const cx = rect.left + rect.width * 0.5;
+            const sx = cx + (xNorm - 0.5) * rect.width * rowWidthScale;
+            const sy = rect.top + Math.pow(yNorm, 1.18) * rect.height;
+            return { x: sx, y: sy };
+        }
+
+        function addBoardLight(bx, by, radius, color, intensity = 0.7, duration = 0.5) {
+            if (state.boardLights.length > 26) state.boardLights.shift();
+            state.boardLights.push({
+                x: bx,
+                y: by,
+                radius,
+                color,
+                intensity,
+                life: duration,
+                maxLife: duration
+            });
+        }
+
+        function igniteBoardFire(bx, by, duration = 5.2) {
+            const cx = Math.max(14, Math.min(LOGICAL_W - 14, bx));
+            const cy = Math.max(TOP_OFFSET + 10, Math.min(LAUNCH_Y - 12, by));
+            for (const f of state.boardFires) {
+                if (Math.hypot(f.x - cx, f.y - cy) < 22) {
+                    f.life = Math.max(f.life, duration);
+                    f.maxLife = Math.max(f.maxLife, duration);
+                    f.size = Math.min(1.45, f.size + 0.15);
+                    return;
+                }
+            }
+            if (state.boardFires.length >= 14) state.boardFires.shift();
+            state.boardFires.push({
+                x: cx,
+                y: cy,
+                life: duration,
+                maxLife: duration,
+                size: 0.85 + Math.random() * 0.35,
+                seed: Math.random() * 100
+            });
+        }
+
+        function detonateSkyShell(sx, sy, tier = 2, paletteKey = 'imperial', sz = 60, stage = 1) {
+            const clamped = Math.min(tier, 7);
+            const colors = FIREWORK_PALETTES[paletteKey] || FIREWORK_PALETTES.imperial;
+
+            // Localized 3D audio for Primary (1), Secondary (2), and Tertiary (3) bursts
+            SoundEngine.playFireworkExplosion(sx, sy, sz, stage, clamped);
+
+            const bPt = screenToBoard(sx, sy);
+            if (bPt) {
+                addBoardLight(bPt.x, bPt.y, 120 + clamped * 32, colors[1] || colors[0], Math.min(1, 0.42 + clamped * 0.1), 0.55);
+            } else {
+                const rect = boardRectCache;
+                const cx = Math.max(0, Math.min(LOGICAL_W, ((sx - rect.left) / (rect.width || 1)) * LOGICAL_W));
+                const cy = Math.max(0, Math.min(LOGICAL_H, ((sy - rect.top) / (rect.height || 1)) * LOGICAL_H));
+                addBoardLight(cx, cy, 130 + clamped * 24, colors[0], 0.42, 0.48);
+            }
+
+            state.skyRings.push({
+                x: sx, y: sy, z: sz,
+                vz: 90 + clamped * 22,
+                tiltX: 0.42 + Math.random() * 0.45,
+                rot: Math.random() * Math.PI,
+                maxR: (stage === 1 ? 52 : 34) + clamped * (stage === 1 ? 24 : 14),
+                life: 0.48 + clamped * 0.04,
+                maxLife: 0.48 + clamped * 0.04,
+                color: colors[0]
+            });
+
+            // Schedule Secondary & Tertiary 3D Explosions for multi-stage depth audio & spectacle
+            if (stage === 1 && clamped >= 2 && state.secondaryBursts.length < 18) {
+                const subCount = clamped >= 4 ? 2 : 1;
+                for (let s = 0; s < subCount; s++) {
+                    state.secondaryBursts.push({
+                        delay: 0.19 + s * 0.14 + Math.random() * 0.08,
+                        x: sx + (Math.random() - 0.5) * 140,
+                        y: sy + (Math.random() - 0.5) * 95,
+                        z: Math.min(CAM_FOCAL - 110, sz + 45 + Math.random() * 75),
+                        tier: Math.max(1, clamped - 1),
+                        paletteKey,
+                        stage: 2
+                    });
+                }
+            } else if (stage === 2 && clamped >= 2 && state.secondaryBursts.length < 22) {
+                state.secondaryBursts.push({
+                    delay: 0.16 + Math.random() * 0.12,
+                    x: sx + (Math.random() - 0.5) * 100,
+                    y: sy + (Math.random() - 0.5) * 70,
+                    z: Math.min(CAM_FOCAL - 100, sz + 35 + Math.random() * 60),
+                    tier: 1,
+                    paletteKey,
+                    stage: 3
+                });
+            }
+
+            if (state.skySparks.length > 760) return;
+
+            const petalCount = (stage === 1 ? 22 : (stage === 2 ? 14 : 10)) + clamped * (stage === 1 ? 7 : 3);
+            const baseSpeed = (stage === 1 ? 160 : 120) + clamped * 44;
+            const mainCol = colors[Math.floor(Math.random() * 3)];
+            const secCol = colors[(Math.floor(Math.random() * 3) + 1) % colors.length];
+
+            for (let i = 0; i < petalCount; i++) {
+                const phi = Math.acos(1 - 2 * (i + 0.5) / petalCount);
+                const theta = Math.PI * (1 + Math.sqrt(5)) * i + Math.random() * 0.2;
+                const spd = baseSpeed * (0.82 + Math.random() * 0.36);
+                const isWillow = (clamped >= 2 && i % 2 === 0);
+
+                const vx = Math.sin(phi) * Math.cos(theta) * spd;
+                const vy = Math.sin(phi) * Math.sin(theta) * spd;
+                const vz = (Math.cos(phi) + 0.42) * spd * 0.95;
+
+                state.skySparks.push({
+                    x: sx, y: sy, z: sz,
+                    px: sx, py: sy, pz: sz,
+                    vx, vy, vz,
+                    drag: isWillow ? 0.945 : 0.958,
+                    gravity: isWillow ? 250 : 165,
+                    life: (isWillow ? 0.98 : 0.65) + Math.random() * 0.28,
+                    maxLife: isWillow ? 1.26 : 0.93,
+                    color: isWillow ? '#fef08a' : mainCol,
+                    size: isWillow ? 3.4 : 2.6,
+                    twinkle: clamped >= 2,
+                    canIgnite: isWillow && Math.random() < 0.42
+                });
+            }
+
+            if (stage === 1 && clamped >= 2) {
+                const inner = 12 + clamped * 3;
+                for (let i = 0; i < inner; i++) {
+                    const a = (i / inner) * Math.PI * 2 + 0.2;
+                    const spd = baseSpeed * 0.55;
+                    state.skySparks.push({
+                        x: sx, y: sy, z: sz,
+                        px: sx, py: sy, pz: sz,
+                        vx: Math.cos(a) * spd,
+                        vy: Math.sin(a) * spd,
+                        vz: 140 + Math.random() * 160,
+                        drag: 0.95,
+                        gravity: 110,
+                        life: 0.56 + Math.random() * 0.18,
+                        maxLife: 0.74,
+                        color: secCol,
+                        size: 3.0,
+                        twinkle: true,
+                        canIgnite: false
+                    });
+                }
+            }
+        }
+
+        function spawnOverTheTopFirework(bx, by, tier = 1, paletteKey = 'imperial') {
+            const clamped = Math.min(tier, 7);
+            const screenPt = boardToScreen(bx, by);
+
+            detonateSkyShell(screenPt.x, screenPt.y, clamped, paletteKey, 35, 1);
+
+            const flareCount = Math.min(6, 1 + Math.floor(clamped * 0.85));
+            const colors = FIREWORK_PALETTES[paletteKey] || FIREWORK_PALETTES.imperial;
+
+            for (let f = 0; f < flareCount; f++) {
+                const sideDir = (f % 2 === 0 ? 1 : -1) * (0.52 + Math.random() * 0.82);
+                const vx = sideDir * (240 + clamped * 64);
+                const vy = -(220 + Math.random() * 230 + clamped * 34);
+                const vz = 220 + Math.random() * 260 + clamped * 30;
+                const voice = (f === 0) ? SoundEngine.startFlareStreakVoice(screenPt.x, screenPt.y, 10) : null;
+                state.skyFlares.push({
+                    x: screenPt.x, y: screenPt.y, z: 10,
+                    px: screenPt.x, py: screenPt.y, pz: 10,
+                    vx, vy, vz,
+                    life: 0.30 + Math.random() * 0.24,
+                    tier: Math.max(2, clamped),
+                    paletteKey,
+                    color: colors[f % colors.length],
+                    voice
+                });
+            }
+
+            if (clamped >= 2) {
+                state.feverFlash = Math.min(0.68, 0.20 + clamped * 0.075);
+                state.shakeTime = Math.max(state.shakeTime, 0.13 + clamped * 0.024);
+                state.shakeIntensity = Math.max(state.shakeIntensity, 2.4 + clamped * 0.85);
+            }
+            if (state.turnFever >= 4) {
+                boardWrapper.classList.add('fever-active');
+            }
+        }
+
+        function launchSkySalute(count = 4, paletteKey = 'imperial') {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const colors = FIREWORK_PALETTES[paletteKey] || FIREWORK_PALETTES.imperial;
+            for (let i = 0; i < count; i++) {
+                const startX = (i % 2 === 0)
+                    ? w * (0.12 + Math.random() * 0.18)
+                    : w * (0.70 + Math.random() * 0.18);
+                const voice = (i < 2) ? SoundEngine.startFlareStreakVoice(startX, h * 0.85, 20) : null;
+                state.skyFlares.push({
+                    x: startX, y: h * 0.85, z: 20,
+                    px: startX, py: h * 0.85, pz: 20,
+                    vx: (Math.random() - 0.5) * 150,
+                    vy: -(480 + Math.random() * 220),
+                    vz: 240 + Math.random() * 190,
+                    life: 0.42 + Math.random() * 0.26,
+                    tier: 4,
+                    paletteKey,
+                    color: colors[i % colors.length],
+                    voice
+                });
+            }
+        }
+
+        function spawnCelestialDragon(bx, by, heading, turnRate = 0, primary = '#ef4444', accent = '#fef08a') {
+            const pt = boardToScreen(bx, by);
+            const segs = [];
+            for (let i = 0; i < 20; i++) segs.push({ x: pt.x, y: pt.y });
+            state.dragons.push({
+                x: pt.x,
+                y: pt.y,
+                heading,
+                turnRate,
+                speed: 520 + Math.random() * 120,
+                wavePhase: Math.random() * Math.PI * 2,
+                waveAmp: 12 + Math.random() * 6,
+                life: 1.55,
+                maxLife: 1.55,
+                primary,
+                accent,
+                segs
+            });
+        }
+
+        function updateAndDrawFullScreenFX(dt, now) {
+            fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+            // 0. Trigger Scheduled Secondary & Tertiary 3D Explosions
+            for (let i = state.secondaryBursts.length - 1; i >= 0; i--) {
+                const sb = state.secondaryBursts[i];
+                sb.delay -= dt;
+                if (sb.delay <= 0) {
+                    detonateSkyShell(sb.x, sb.y, sb.tier, sb.paletteKey, sb.z, sb.stage);
+                    state.secondaryBursts.splice(i, 1);
+                }
+            }
+
+            // 0B. Emit 3D Physics-Based Flame Plumes & Wisps of Smoke from Active Board Fires
+            for (const f of state.boardFires) {
+                const screenBase = boardToScreen(f.x, f.y);
+                const fade = Math.min(1, f.life / 1.1);
+                // Turbulent buoyant flame plumes leaping out of the tilted pinball surface (vz > 0)
+                if (state.firePlumes.length < 240 && Math.random() < 0.72 * fade) {
+                    state.firePlumes.push({
+                        x: screenBase.x + (Math.random() - 0.5) * 11 * f.size,
+                        y: screenBase.y + (Math.random() - 0.5) * 6,
+                        z: 4 + Math.random() * 12,
+                        vx: (Math.random() - 0.5) * 28,
+                        vy: -(52 + Math.random() * 72) * f.size,
+                        vz: (58 + Math.random() * 78) * f.size, // Jumps OUT of screen in 3D!
+                        turbulence: Math.random() * Math.PI * 2,
+                        radius: (5.5 + Math.random() * 6.5) * f.size,
+                        life: 0.34 + Math.random() * 0.28,
+                        maxLife: 0.62
+                    });
+                }
+                // Curling wisps of smoke rising higher into 3D space
+                if (state.smokeWisps.length < 150 && Math.random() < 0.34 * fade) {
+                    state.smokeWisps.push({
+                        x: screenBase.x + (Math.random() - 0.5) * 10,
+                        y: screenBase.y - 6,
+                        z: 18 + Math.random() * 14,
+                        vx: (Math.random() - 0.5) * 24,
+                        vy: -(38 + Math.random() * 44),
+                        vz: 74 + Math.random() * 68,
+                        curlSeed: Math.random() * 100,
+                        radius: (7 + Math.random() * 7) * f.size,
+                        life: 1.05 + Math.random() * 0.75,
+                        maxLife: 1.8
+                    });
+                }
+            }
+
+            // Draw 3D Curling Smoke Wisps first (normal alpha blending for realistic depth)
+            fxCtx.save();
+            for (let i = state.smokeWisps.length - 1; i >= 0; i--) {
+                const sm = state.smokeWisps[i];
+                sm.life -= dt;
+                if (sm.life <= 0) { state.smokeWisps.splice(i, 1); continue; }
+                const age = 1 - sm.life / sm.maxLife;
+                sm.vx += Math.sin(now * 0.004 + sm.curlSeed) * 32 * dt;
+                sm.x += sm.vx * dt;
+                sm.y += sm.vy * dt;
+                sm.z = Math.min(CAM_FOCAL - 95, sm.z + sm.vz * dt);
+                sm.vz *= Math.pow(0.97, dt * 60);
+
+                const p = project3D(sm.x, sm.y, sm.z);
+                const rad = sm.radius * (1 + age * 2.1) * Math.min(2.8, p.scale);
+                const alpha = Math.sin(age * Math.PI) * 0.24;
+
+                const sg = fxCtx.createRadialGradient(p.x, p.y, rad * 0.1, p.x, p.y, rad);
+                sg.addColorStop(0, `rgba(148, 130, 155, ${alpha})`);
+                sg.addColorStop(0.55, `rgba(65, 52, 74, ${alpha * 0.65})`);
+                sg.addColorStop(1, 'rgba(20, 14, 28, 0)');
+                fxCtx.fillStyle = sg;
+                fxCtx.beginPath();
+                fxCtx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+                fxCtx.fill();
+            }
+            fxCtx.restore();
+
+            fxCtx.save();
+            fxCtx.globalCompositeOperation = 'lighter';
+            fxCtx.lineCap = 'round';
+
+            // 0C. Draw 3D Physics-Based Volumetric Flame Plumes
+            for (let i = state.firePlumes.length - 1; i >= 0; i--) {
+                const pl = state.firePlumes[i];
+                pl.life -= dt;
+                if (pl.life <= 0) { state.firePlumes.splice(i, 1); continue; }
+                const frac = pl.life / pl.maxLife;
+                pl.vx += Math.sin(now * 0.022 + pl.turbulence) * 95 * dt;
+                pl.vy -= 42 * dt; // Upward thermal buoyancy
+                pl.x += pl.vx * dt;
+                pl.y += pl.vy * dt;
+                pl.z = Math.min(CAM_FOCAL - 95, pl.z + pl.vz * dt);
+                pl.vz *= Math.pow(0.95, dt * 60);
+
+                const p = project3D(pl.x, pl.y, pl.z);
+                const rad = Math.max(1.5, pl.radius * (0.35 + frac * 0.85) * Math.min(2.6, p.scale));
+
+                const fg = fxCtx.createRadialGradient(p.x, p.y, rad * 0.08, p.x, p.y, rad);
+                if (frac > 0.65) {
+                    fg.addColorStop(0, `rgba(255, 252, 220, ${frac * 0.85})`);
+                    fg.addColorStop(0.45, `rgba(251, 191, 36, ${frac * 0.62})`);
+                    fg.addColorStop(1, 'rgba(234, 88, 12, 0)');
+                } else {
+                    fg.addColorStop(0, `rgba(251, 146, 60, ${frac * 0.78})`);
+                    fg.addColorStop(0.5, `rgba(220, 38, 38, ${frac * 0.48})`);
+                    fg.addColorStop(1, 'rgba(127, 29, 29, 0)');
+                }
+                fxCtx.fillStyle = fg;
+                fxCtx.beginPath();
+                fxCtx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+                fxCtx.fill();
+            }
+
+            // 1. 3D Soaring Firework Flares (with Live 3D-Tracked Jet & Shriek Audio)
+            for (let i = state.skyFlares.length - 1; i >= 0; i--) {
+                const fl = state.skyFlares[i];
+                fl.px = fl.x; fl.py = fl.y; fl.pz = fl.z;
+                fl.vy += 260 * dt;
+                fl.vz *= Math.pow(0.97, dt * 60);
+                fl.x += fl.vx * dt;
+                fl.y += fl.vy * dt;
+                fl.z = Math.min(CAM_FOCAL - 110, fl.z + fl.vz * dt);
+                fl.life -= dt;
+
+                if (fl.voice) {
+                    fl.voice.update(fl.x, fl.y, fl.z, fl.vz);
+                }
+
+                const p0 = project3D(fl.px, fl.py, fl.pz);
+                const p1 = project3D(fl.x, fl.y, fl.z);
+
+                if (Math.random() < 0.75 && state.skySparks.length < 760) {
+                    state.skySparks.push({
+                        x: fl.x, y: fl.y, z: fl.z,
+                        px: fl.x, py: fl.y, pz: fl.z,
+                        vx: (Math.random() - 0.5) * 55,
+                        vy: (Math.random() - 0.5) * 55,
+                        vz: (Math.random() - 0.5) * 55,
+                        drag: 0.92, gravity: 90,
+                        life: 0.26, maxLife: 0.26,
+                        color: '#fef08a', size: 2.1, twinkle: false, canIgnite: false
+                    });
+                }
+
+                fxCtx.strokeStyle = fl.color;
+                fxCtx.lineWidth = Math.max(1.5, 3.6 * p1.scale);
+                fxCtx.beginPath();
+                fxCtx.moveTo(p0.x, p0.y);
+                fxCtx.lineTo(p1.x, p1.y);
+                fxCtx.stroke();
+
+                fxCtx.fillStyle = '#ffffff';
+                fxCtx.beginPath();
+                fxCtx.arc(p1.x, p1.y, Math.max(1.8, 3.4 * p1.scale), 0, Math.PI * 2);
+                fxCtx.fill();
+
+                if (fl.life <= 0) {
+                    if (fl.voice) fl.voice.stop();
+                    detonateSkyShell(fl.x, fl.y, fl.tier, fl.paletteKey, fl.z, 1);
+                    state.skyFlares.splice(i, 1);
+                }
+            }
+
+            // 2. 3D Tilted Expanding Shockwave Rings
+            for (let i = state.skyRings.length - 1; i >= 0; i--) {
+                const r = state.skyRings[i];
+                r.life -= dt;
+                if (r.life <= 0) { state.skyRings.splice(i, 1); continue; }
+                r.z = Math.min(CAM_FOCAL - 95, r.z + r.vz * dt);
+                const proj = project3D(r.x, r.y, r.z);
+                const t = 1 - r.life / r.maxLife;
+                const alpha = Math.max(0, r.life / r.maxLife);
+                const rad = (10 + t * r.maxR) * proj.scale;
+
+                fxCtx.save();
+                fxCtx.translate(proj.x, proj.y);
+                fxCtx.rotate(r.rot);
+                fxCtx.beginPath();
+                fxCtx.ellipse(0, 0, rad, rad * r.tiltX, 0, 0, Math.PI * 2);
+                fxCtx.strokeStyle = r.color;
+                fxCtx.globalAlpha = alpha * 0.72;
+                fxCtx.lineWidth = Math.max(1, (3.2 * alpha + 0.8) * proj.scale);
+                fxCtx.setLineDash([6 * proj.scale, 6 * proj.scale]);
+                fxCtx.stroke();
+                fxCtx.restore();
+            }
+            fxCtx.globalAlpha = 1;
+
+            // 3. 3D Perspective Firework Sparks (Embers can land & ignite board fires!)
+            for (let i = state.skySparks.length - 1; i >= 0; i--) {
+                const sp = state.skySparks[i];
+                sp.px = sp.x; sp.py = sp.y; sp.pz = sp.z;
+                const dragPow = Math.pow(sp.drag, dt * 60);
+                sp.vx *= dragPow;
+                sp.vy = sp.vy * dragPow + sp.gravity * dt;
+                sp.vz = sp.vz * dragPow - sp.z * 0.35 * dt;
+                sp.x += sp.vx * dt;
+                sp.y += sp.vy * dt;
+                sp.z = Math.max(-220, Math.min(CAM_FOCAL - 78, sp.z + sp.vz * dt));
+                sp.life -= dt;
+
+                if (sp.canIgnite && sp.vy > 35 && sp.life < sp.maxLife * 0.55) {
+                    const pNow = project3D(sp.x, sp.y, sp.z);
+                    const boardHit = screenToBoard(pNow.x, pNow.y);
+                    if (boardHit && Math.random() < 0.085) {
+                        igniteBoardFire(boardHit.x, boardHit.y, 4.8 + Math.random() * 2.8);
+                        sp.canIgnite = false;
+                    }
+                }
+
+                if (sp.life <= 0) { state.skySparks.splice(i, 1); continue; }
+
+                const p0 = project3D(sp.px, sp.py, sp.pz);
+                const p1 = project3D(sp.x, sp.y, sp.z);
+                const frac = sp.life / sp.maxLife;
+                const flicker = sp.twinkle ? (0.55 + 0.45 * Math.sin(now * 0.045 + sp.x)) : 1;
+                const alpha = frac * flicker;
+                const sc = Math.min(3.4, p1.scale);
+
+                if (sc > 1.55) {
+                    fxCtx.fillStyle = sp.color;
+                    fxCtx.globalAlpha = alpha * 0.24;
+                    fxCtx.beginPath();
+                    fxCtx.arc(p1.x, p1.y, sp.size * sc * 2.1, 0, Math.PI * 2);
+                    fxCtx.fill();
+                }
+
+                fxCtx.strokeStyle = sp.color;
+                fxCtx.globalAlpha = alpha * 0.9;
+                fxCtx.lineWidth = Math.max(0.8, (sp.size * frac + 0.7) * sc);
+                fxCtx.beginPath();
+                fxCtx.moveTo(p0.x, p0.y);
+                fxCtx.lineTo(p1.x, p1.y);
+                fxCtx.stroke();
+
+                fxCtx.fillStyle = '#ffffff';
+                fxCtx.globalAlpha = alpha;
+                fxCtx.beginPath();
+                fxCtx.arc(p1.x, p1.y, Math.max(0.7, (sp.size * 0.55 * frac + 0.5) * sc), 0, Math.PI * 2);
+                fxCtx.fill();
+            }
+            fxCtx.restore();
+
+            // 4. Animated Celestial Serpentine Dragons
+            for (let i = state.dragons.length - 1; i >= 0; i--) {
+                const dr = state.dragons[i];
+                dr.life -= dt;
+                if (dr.life <= 0) { state.dragons.splice(i, 1); continue; }
+
+                dr.heading += dr.turnRate * dt;
+                dr.wavePhase += dt * 15;
+                const perpX = -Math.sin(dr.heading);
+                const perpY = Math.cos(dr.heading);
+                const sway = Math.sin(dr.wavePhase) * dr.waveAmp * dt * 8;
+
+                dr.x += Math.cos(dr.heading) * dr.speed * dt + perpX * sway;
+                dr.y += Math.sin(dr.heading) * dr.speed * dt + perpY * sway;
+
+                const dragonBoardPt = screenToBoard(dr.x, dr.y);
+                if (dragonBoardPt && Math.random() < 0.45) {
+                    addBoardLight(dragonBoardPt.x, dragonBoardPt.y, 110, '#fb923c', 0.5, 0.22);
+                    if (Math.random() < 0.16) {
+                        igniteBoardFire(dragonBoardPt.x, dragonBoardPt.y, 4.2 + Math.random() * 2.5);
+                    }
+                }
+
+                dr.segs[0].x = dr.x;
+                dr.segs[0].y = dr.y;
+                const segDist = 11;
+                for (let s = 1; s < dr.segs.length; s++) {
+                    const prev = dr.segs[s - 1];
+                    const curr = dr.segs[s];
+                    const dx = curr.x - prev.x;
+                    const dy = curr.y - prev.y;
+                    const d = Math.hypot(dx, dy) || 1;
+                    curr.x = prev.x + (dx / d) * segDist;
+                    curr.y = prev.y + (dy / d) * segDist;
+                }
+
+                if (Math.random() < 0.85 && state.skySparks.length < 760) {
+                    const bAng = dr.heading + Math.PI + (Math.random() - 0.5) * 0.9;
+                    const bSpd = 70 + Math.random() * 140;
+                    state.skySparks.push({
+                        x: dr.x, y: dr.y, z: 40,
+                        px: dr.x, py: dr.y, pz: 40,
+                        vx: Math.cos(bAng) * bSpd,
+                        vy: Math.sin(bAng) * bSpd,
+                        vz: 80 + Math.random() * 120,
+                        drag: 0.93, gravity: 75,
+                        life: 0.38 + Math.random() * 0.18,
+                        maxLife: 0.56,
+                        color: Math.random() < 0.5 ? '#fef08a' : '#f97316',
+                        size: 3, twinkle: true, canIgnite: true
+                    });
+                }
+
+                const alpha = Math.min(1, dr.life / 0.35);
+                fxCtx.save();
+                fxCtx.globalAlpha = alpha;
+                fxCtx.globalCompositeOperation = 'lighter';
+
+                // Luminous serpentine body spine
+                for (let s = dr.segs.length - 1; s >= 1; s--) {
+                    const seg = dr.segs[s];
+                    const t = 1 - s / dr.segs.length;
+                    const r = 3 + t * 11;
+                    fxCtx.fillStyle = s % 2 === 0 ? dr.primary : dr.accent;
+                    fxCtx.beginPath();
+                    fxCtx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
+                    fxCtx.fill();
+                }
+
+                // Dragon head, golden horns & glowing eyes
+                fxCtx.save();
+                fxCtx.translate(dr.x, dr.y);
+                fxCtx.rotate(dr.heading);
+                fxCtx.fillStyle = dr.accent;
+                fxCtx.beginPath();
+                fxCtx.moveTo(18, 0);
+                fxCtx.lineTo(-6, -11);
+                fxCtx.lineTo(-2, 0);
+                fxCtx.lineTo(-6, 11);
+                fxCtx.closePath();
+                fxCtx.fill();
+
+                // Whiskers
+                fxCtx.strokeStyle = '#fef08a';
+                fxCtx.lineWidth = 2;
+                fxCtx.beginPath();
+                fxCtx.moveTo(10, -4);
+                fxCtx.quadraticCurveTo(2, -18, -14, -20);
+                fxCtx.moveTo(10, 4);
+                fxCtx.quadraticCurveTo(2, 18, -14, 20);
+                fxCtx.stroke();
+
+                fxCtx.fillStyle = '#ffffff';
+                fxCtx.beginPath();
+                fxCtx.arc(7, -3.5, 2.2, 0, Math.PI * 2);
+                fxCtx.arc(7, 3.5, 2.2, 0, Math.PI * 2);
+                fxCtx.fill();
+                fxCtx.restore();
+                fxCtx.restore();
+            }
+        }
+
+        // =====================================================================
+        // 8. BOARD WAVE GENERATOR & POWER-UPS
+        // =====================================================================
+        function spawnParticles(bx, by, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                if (state.particles.length > 220) break;
+                const a = Math.random() * Math.PI * 2;
+                const spd = 60 + Math.random() * 190;
+                state.particles.push({
+                    x: bx, y: by,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd,
+                    life: 0.35 + Math.random() * 0.25,
+                    maxLife: 0.6,
+                    color,
+                    size: 2 + Math.random() * 2.5
+                });
+            }
+        }
+
+        function spawnFloatingText(bx, by, text, color = '#fef08a') {
+            state.floatingTexts.push({
+                x: bx, y: by,
+                vy: -42,
+                life: 0.95,
+                maxLife: 0.95,
+                text,
+                color
+            });
+        }
+
+        function spawnWaveRow(targetRow = 0, isInitial = false) {
+            const wave = state.wave;
+            const baseHp = Math.max(2, Math.round(wave * 1.45 + (isInitial ? 0 : 2)));
+            const rowY = TOP_OFFSET + targetRow * CELL;
+
+            // Choose a structured formation pattern occasionally for tactical depth
+            const pattern = wave % 4;
+            let placedPickup = false;
+            let placedBomb = false;
+
+            for (let col = 0; col < COLS; col++) {
+                let spawnChance = 0.56;
+                if (pattern === 1 && (col === 0 || col === COLS - 1 || col === 4 || col === 5)) spawnChance = 0.85;
+                if (pattern === 2 && col % 2 === 0) spawnChance = 0.82;
+                if (pattern === 3 && (col >= 2 && col <= 7)) spawnChance = 0.78;
+
+                if (Math.random() < spawnChance) {
+                    const isTough = Math.random() < 0.22;
+                    const hp = Math.max(1, Math.round(baseHp * (isTough ? 1.65 : (0.75 + Math.random() * 0.5))));
+                    let special = null;
+                    if (!placedBomb && Math.random() < 0.13) {
+                        special = Math.random() < 0.52 ? 'bomb_area' : 'bomb_row';
+                        placedBomb = true;
+                    }
+                    state.blocks.push({
+                        id: nextEntityId++,
+                        col,
+                        row: targetRow,
+                        x: col * CELL,
+                        y: rowY,
+                        startY: rowY,
+                        targetY: rowY,
+                        hp,
+                        maxHp: hp,
+                        special,
+                        hitFlash: 0
+                    });
+                } else if (!placedPickup && Math.random() < 0.34) {
+                    const r = Math.random();
+                    let kind = 'plus1';
+                    if (r < 0.28) kind = 'split2';
+                    else if (r < 0.42 && wave >= 2) kind = 'split3';
+                    else if (r < 0.62) kind = 'plus2';
+                    else if (r < 0.74 && wave >= 3) kind = 'plus3';
+
+                    state.pickups.push({
+                        id: nextEntityId++,
+                        col,
+                        row: targetRow,
+                        x: col * CELL + CELL / 2,
+                        y: rowY + CELL / 2,
+                        startY: rowY + CELL / 2,
+                        targetY: rowY + CELL / 2,
+                        kind,
+                        hitsThisTurn: 0,
+                        pulse: 0
+                    });
+                    placedPickup = true;
+                }
+            }
+
+            // Guarantee at least one treat or splitter per row
+            if (!placedPickup) {
+                const emptyCols = [];
+                for (let c = 0; c < COLS; c++) {
+                    if (!state.blocks.some(b => b.row === targetRow && b.col === c)) emptyCols.push(c);
+                }
+                if (emptyCols.length > 0) {
+                    const c = emptyCols[Math.floor(Math.random() * emptyCols.length)];
+                    const kind = Math.random() < 0.42 ? 'split2' : 'plus1';
+                    state.pickups.push({
+                        id: nextEntityId++,
+                        col: c,
+                        row: targetRow,
+                        x: c * CELL + CELL / 2,
+                        y: rowY + CELL / 2,
+                        startY: rowY + CELL / 2,
+                        targetY: rowY + CELL / 2,
+                        kind,
+                        hitsThisTurn: 0,
+                        pulse: 0
+                    });
+                }
+            }
+        }
+
+        function detonateBomb(bombBlock) {
+            const cx = bombBlock.x + CELL / 2;
+            const cy = bombBlock.y + CELL / 2;
+            const blastDmg = Math.max(4, Math.ceil(state.wave * 1.8 + 4));
+
+            SoundEngine.playDragonRoar(cx);
+            state.turnFever += 3;
+            spawnOverTheTopFirework(cx, cy, Math.min(7, 4 + Math.floor(state.turnFever / 3)), 'dragon');
+            addBoardLight(cx, cy, 220, '#fb923c', 1.0, 0.72);
+            igniteBoardFire(cx, cy, 6.0);
+
+            if (bombBlock.special === 'bomb_row') {
+                triggerCourtSpirit('dragon', '🐉 DRAGON ROW CLEAVE — TWIN SERPENTS UNLEASHED!');
+                spawnCelestialDragon(cx, cy, 0, -0.35, '#ef4444', '#fef08a');
+                spawnCelestialDragon(cx, cy, Math.PI, 0.35, '#f97316', '#fde047');
+                state.beamEffects.push({
+                    type: 'row',
+                    y: cy,
+                    life: 0.42,
+                    maxLife: 0.42
+                });
+            } else {
+                triggerCourtSpirit('warrior', '💥 CELESTIAL DRAGON NOVA — 3×3 IMPERIAL BLAST!');
+                spawnCelestialDragon(cx, cy, -Math.PI / 4, 2.3, '#f43f5e', '#fef08a');
+                spawnCelestialDragon(cx, cy, (3 * Math.PI) / 4, 2.3, '#fbbf24', '#ffffff');
+                state.beamEffects.push({
+                    type: 'area',
+                    x: cx,
+                    y: cy,
+                    maxR: CELL * 1.9,
+                    life: 0.45,
+                    maxLife: 0.45
+                });
+            }
+
+            const chainedBombs = [];
+            for (let i = state.blocks.length - 1; i >= 0; i--) {
+                const other = state.blocks[i];
+                const inRow = (bombBlock.special === 'bomb_row' && other.row === bombBlock.row);
+                const inArea = (bombBlock.special === 'bomb_area' &&
+                    Math.abs(other.col - bombBlock.col) <= 1 &&
+                    Math.abs(other.row - bombBlock.row) <= 1);
+                if (!inRow && !inArea) continue;
+
+                other.hp -= blastDmg;
+                other.hitFlash = 1;
+                state.score += blastDmg * 2;
+                if (other.hp <= 0) {
+                    const ox = other.x + CELL / 2;
+                    const oy = other.y + CELL / 2;
+                    spawnParticles(ox, oy, '#fb923c', 10);
+                    state.blocks.splice(i, 1);
+                    state.blocksBroken++;
+                    if (other.special) chainedBombs.push(other);
+                }
+            }
+
+            checkMuseReveal(false);
+            for (const cb of chainedBombs) {
+                detonateBomb(cb);
+            }
+            updateHUD();
+        }
+
+        // =====================================================================
+        // 9. EXACT 8-BOUNCE SWEPT-CIRCLE TRAJECTORY PREVIEW
+        // =====================================================================
+        function raycastCircleVsSegment(ox, oy, dx, dy, minX, minY, maxX, maxY, r) {
+            // Swept circle vs expanded AABB (Minkowski sum with rounded corners)
+            const exMinX = minX - r;
+            const exMaxX = maxX + r;
+            const exMinY = minY - r;
+            const exMaxY = maxY + r;
+
+            let tmin = 0.0001;
+            let tmax = 1e6;
+            let hitNx = 0, hitNy = 0;
+
+            if (Math.abs(dx) < 1e-8) {
+                if (ox < exMinX || ox > exMaxX) return null;
+            } else {
+                const tx1 = (exMinX - ox) / dx;
+                const tx2 = (exMaxX - ox) / dx;
+                const tEnter = Math.min(tx1, tx2);
+                const tExit = Math.max(tx1, tx2);
+                if (tEnter > tmin) {
+                    tmin = tEnter;
+                    hitNx = dx > 0 ? -1 : 1;
+                    hitNy = 0;
+                }
+                tmax = Math.min(tmax, tExit);
+            }
+
+            if (Math.abs(dy) < 1e-8) {
+                if (oy < exMinY || oy > exMaxY) return null;
+            } else {
+                const ty1 = (exMinY - oy) / dy;
+                const ty2 = (exMaxY - oy) / dy;
+                const tEnter = Math.min(ty1, ty2);
+                const tExit = Math.max(ty1, ty2);
+                if (tEnter > tmin) {
+                    tmin = tEnter;
+                    hitNx = 0;
+                    hitNy = dy > 0 ? -1 : 1;
+                }
+                tmax = Math.min(tmax, tExit);
+            }
+
+            if (tmax < tmin || tmin <= 0.0001) return null;
+
+            const hx = ox + dx * tmin;
+            const hy = oy + dy * tmin;
+
+            // Refine rounded corner normal if hitting corner zone
+            const cx = Math.max(minX, Math.min(maxX, hx));
+            const cy = Math.max(minY, Math.min(maxY, hy));
+            const rx = hx - cx;
+            const ry = hy - cy;
+            const dist = Math.hypot(rx, ry);
+            if (dist > 1e-4 && (hx < minX || hx > maxX) && (hy < minY || hy > maxY)) {
+                hitNx = rx / dist;
+                hitNy = ry / dist;
+            }
+
+            return { t: tmin, x: hx, y: hy, nx: hitNx, ny: hitNy };
+        }
+
+        function computeTrajectoryPreview() {
+            const pts = [{ x: state.launchX, y: LAUNCH_Y, bounce: 0 }];
+            let ox = state.launchX;
+            let oy = LAUNCH_Y;
+            let dx = Math.cos(state.aimAngle);
+            let dy = Math.sin(state.aimAngle);
+
+            // Track simulated HP so 1-HP blocks vanish for subsequent bounces in the preview!
+            const simHp = new Map();
+            for (const b of state.blocks) simHp.set(b.id, b.hp);
+
+            for (let bounce = 1; bounce <= MAX_PREVIEW_BOUNCES; bounce++) {
+                let best = null;
+                let hitBlockId = null;
+
+                // Walls (left, right, top)
+                if (dx < -1e-6) {
+                    const t = (BALL_R - ox) / dx;
+                    if (t > 0.001 && (!best || t < best.t)) {
+                        best = { t, x: BALL_R, y: oy + dy * t, nx: 1, ny: 0 };
+                    }
+                } else if (dx > 1e-6) {
+                    const t = (LOGICAL_W - BALL_R - ox) / dx;
+                    if (t > 0.001 && (!best || t < best.t)) {
+                        best = { t, x: LOGICAL_W - BALL_R, y: oy + dy * t, nx: -1, ny: 0 };
+                    }
+                }
+                if (dy < -1e-6) {
+                    const t = (BALL_R - oy) / dy;
+                    if (t > 0.001 && (!best || t < best.t)) {
+                        best = { t, x: ox + dx * t, y: BALL_R, nx: 0, ny: 1 };
+                    }
+                }
+                // Floor terminates preview
+                if (dy > 1e-6) {
+                    const t = (LAUNCH_Y - oy) / dy;
+                    if (t > 0.001 && (!best || t < best.t)) {
+                        best = { t, x: ox + dx * t, y: LAUNCH_Y, nx: 0, ny: -1, isFloor: true };
+                    }
+                }
+
+                // Blocks
+                const pad = 2.0;
+                for (const b of state.blocks) {
+                    if ((simHp.get(b.id) || 0) <= 0) continue;
+                    const hit = raycastCircleVsSegment(
+                        ox, oy, dx, dy,
+                        b.x + pad, b.y + pad,
+                        b.x + CELL - pad, b.y + CELL - pad,
+                        BALL_R
+                    );
+                    if (hit && (!best || hit.t < best.t)) {
+                        best = hit;
+                        hitBlockId = b.id;
+                    }
+                }
+
+                if (!best) break;
+                pts.push({ x: best.x, y: best.y, bounce, isFloor: !!best.isFloor });
+                if (best.isFloor) break;
+
+                if (hitBlockId !== null) {
+                    simHp.set(hitBlockId, (simHp.get(hitBlockId) || 1) - 1);
+                }
+
+                // Reflect velocity vector
+                const dot = dx * best.nx + dy * best.ny;
+                dx = dx - 2 * dot * best.nx;
+                dy = dy - 2 * dot * best.ny;
+                const len = Math.hypot(dx, dy) || 1;
+                dx /= len;
+                dy /= len;
+
+                ox = best.x + best.nx * 0.4;
+                oy = best.y + best.ny * 0.4;
+            }
+
+            state.previewPath = pts;
+        }
+
+        // =====================================================================
+        // 10. RESET, SHOOTING & TURN LIFECYCLE
+        // =====================================================================
+        function initAmbientPetals() {
+            state.ambientPetals = [];
+            for (let i = 0; i < 24; i++) {
+                state.ambientPetals.push({
+                    x: Math.random() * LOGICAL_W,
+                    y: Math.random() * LOGICAL_H,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: 14 + Math.random() * 20,
+                    size: 1.5 + Math.random() * 2.2,
+                    isGold: Math.random() < 0.45
+                });
+            }
+        }
+
+        function resetGame() {
+            state.phase = 'AIMING';
+            state.wave = 1;
+            state.score = 0;
+            state.ballCount = 10;
+            state.pendingExtraBalls = 0;
+            state.blocksBroken = 0;
+
+            state.dynastyIndex = 0;
+            state.princessIndex = 0;
+            state.heroineIndex = 0;
+            state.musesUnlocked = 2;
+            state.nextMuseBlockThreshold = 3;
+
+            state.launchX = LOGICAL_W / 2;
+            state.nextLaunchX = null;
+            state.isDragging = false;
+            state.aimAngle = -Math.PI / 2;
+            state.previewPath = [];
+
+            state.blocks = [];
+            state.pickups = [];
+            state.balls = [];
+            state.particles = [];
+            state.floatingTexts = [];
+            state.beamEffects = [];
+            for (const fl of state.skyFlares) {
+                if (fl.voice) fl.voice.stop();
+            }
+            state.skyFlares = [];
+            state.skySparks = [];
+            state.skyRings = [];
+            state.secondaryBursts = [];
+            state.dragons = [];
+            state.boardLights = [];
+            state.boardFires = [];
+            state.firePlumes = [];
+            state.smokeWisps = [];
+            state.turnFever = 0;
+            state.feverFlash = 0;
+            state.shakeTime = 0;
+            state.hitCombo = 0;
+
+            boardWrapper.classList.remove('fever-active', 'danger-critical');
+            gameOverModal.classList.add('hidden');
+
+            applyDynastyForWave(1, false);
+            swapPortrait('maiden', IMPERIAL_PRINCESSES[0]);
+            swapPortrait('sage', WARRIOR_HEROINES[0]);
+
+            // Populate initial 2 waves so the field is immediately fun
+            spawnWaveRow(1, true);
+            spawnWaveRow(0, true);
+            initAmbientPetals();
+            computeTrajectoryPreview();
+            updateHUD();
+            announcementBar.textContent = 'Drag side-to-side to aim (8-bounce sightline) • Release to unleash your volley!';
+        }
+
+        function fireVolley() {
+            if (state.phase !== 'AIMING') return;
+            SoundEngine.ensure();
+
+            // Snapshot total board HP & block count to score turn effectiveness for musical stingers
+            state.turnStartTotalHp = state.blocks.reduce((sum, b) => sum + b.hp, 0);
+            state.turnStartBlocks = state.blocks.length;
+
+            state.phase = 'SHOOTING';
+            state.volleyRemaining = state.ballCount;
+            state.volleyTimer = 0;
+            state.volleyAngle = state.aimAngle;
+            state.nextLaunchX = null;
+            state.turnFever = 0;
+            state.hitCombo = 0;
+            boardWrapper.classList.remove('fever-active');
+        }
+
+        function recallVolley() {
+            if (state.phase !== 'SHOOTING') return;
+            state.volleyRemaining = 0;
+            state.balls = [];
+            endTurnAndDescend();
+        }
+
+        function endTurnAndDescend() {
+            // Evaluate turn effectiveness for upbeat Chinese chimes vs downbeat bowed/plucked strings
+            const remainingHp = state.blocks.reduce((sum, b) => sum + b.hp, 0);
+            const hpRemoved = Math.max(0, state.turnStartTotalHp - remainingHp);
+            const downgradePct = state.turnStartTotalHp > 0 ? (hpRemoved / state.turnStartTotalHp) : 0;
+            const blocksCleared = Math.max(0, state.turnStartBlocks - state.blocks.length);
+
+            if (downgradePct >= 0.34 || blocksCleared >= 5 || state.blocks.length === 0) {
+                SoundEngine.playUpbeatChimes();
+            } else if (state.turnStartTotalHp > 0 && downgradePct < 0.18 && blocksCleared <= 2) {
+                SoundEngine.playDownbeatStrings();
+            }
+
+            // Remove pickups that were struck during the turn (after their pachinko fever!)
+            state.pickups = state.pickups.filter(p => p.hitsThisTurn === 0);
+
+            state.ballCount += state.pendingExtraBalls;
+            state.pendingExtraBalls = 0;
+            if (state.nextLaunchX !== null) {
+                state.launchX = Math.max(24, Math.min(LOGICAL_W - 24, state.nextLaunchX));
+            }
+            boardWrapper.classList.remove('fever-active');
+
+            state.wave++;
+            applyDynastyForWave(state.wave, true);
+            if (state.wave % 2 === 0) {
+                state.heroineIndex = (state.heroineIndex + 1) % WARRIOR_HEROINES.length;
+                swapPortrait('sage', WARRIOR_HEROINES[state.heroineIndex]);
+            }
+
+            // Prepare smooth descent animation for existing blocks & pickups
+            for (const b of state.blocks) {
+                b.row += 1;
+                b.startY = b.y;
+                b.targetY = TOP_OFFSET + b.row * CELL;
+            }
+            for (const p of state.pickups) {
+                p.row += 1;
+                p.startY = p.y;
+                p.targetY = TOP_OFFSET + p.row * CELL + CELL / 2;
+            }
+
+            spawnWaveRow(0, false);
+            state.phase = 'DESCENDING';
+            state.descendProgress = 0;
+            updateHUD();
+        }
+
+        // =====================================================================
+        // 11. MAIN SIMULATION UPDATE
+        // =====================================================================
+        function update(dt, now) {
+            // Dynamically modulate Zen Spa aiming soundtrack, looming danger overtones & WWII ball squadron drone
+            SoundEngine.updateAmbient(dt, state);
+            SoundEngine.updateSquadron(dt, state);
+
+            // Ambient drifting embers
+            for (const p of state.ambientPetals) {
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                if (p.y > LOGICAL_H + 5) { p.y = -5; p.x = Math.random() * LOGICAL_W; }
+                if (p.x < 0) p.x = LOGICAL_W;
+                if (p.x > LOGICAL_W) p.x = 0;
+            }
+
+            if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+            if (state.feverFlash > 0) state.feverFlash = Math.max(0, state.feverFlash - dt * 1.5);
+
+            // Update dynamic 3D-firework board lights
+            for (let i = state.boardLights.length - 1; i >= 0; i--) {
+                state.boardLights[i].life -= dt;
+                if (state.boardLights[i].life <= 0) state.boardLights.splice(i, 1);
+            }
+
+            // Update persistent ember-lit fires burning on the playing field
+            for (let i = state.boardFires.length - 1; i >= 0; i--) {
+                const fire = state.boardFires[i];
+                fire.life -= dt;
+                if (fire.life <= 0) { state.boardFires.splice(i, 1); continue; }
+                if (Math.random() < 0.25 && state.particles.length < 220) {
+                    state.particles.push({
+                        x: fire.x + (Math.random() - 0.5) * 10,
+                        y: fire.y - 4,
+                        vx: (Math.random() - 0.5) * 26,
+                        vy: -(45 + Math.random() * 55),
+                        life: 0.36 + Math.random() * 0.24,
+                        maxLife: 0.6,
+                        color: Math.random() < 0.55 ? '#fef08a' : '#f97316',
+                        size: 1.8 + Math.random() * 1.6
+                    });
+                }
+            }
+
+            // Menacing red board frame pulse when blocks reach bottom 2 rows
+            const criticalDanger = state.blocks.some(b => b.row >= DANGER_ROW - 2);
+            boardWrapper.classList.toggle('danger-critical', criticalDanger && state.turnFever < 4);
+
+            // Update particles, beams, floating text, block hit flashes
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.vy += 180 * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) state.particles.splice(i, 1);
+            }
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+            }
+            for (let i = state.beamEffects.length - 1; i >= 0; i--) {
+                state.beamEffects[i].life -= dt;
+                if (state.beamEffects[i].life <= 0) state.beamEffects.splice(i, 1);
+            }
+            for (const b of state.blocks) {
+                if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt * 5);
+            }
+            for (const p of state.pickups) {
+                if (p.pulse > 0) p.pulse = Math.max(0, p.pulse - dt * 4);
+            }
+
+            // Phase: DESCENDING
+            if (state.phase === 'DESCENDING') {
+                state.descendProgress = Math.min(1, state.descendProgress + dt * 5.2);
+                const ease = 1 - Math.pow(1 - state.descendProgress, 3);
+                for (const b of state.blocks) b.y = b.startY + (b.targetY - b.startY) * ease;
+                for (const p of state.pickups) p.y = p.startY + (p.targetY - p.startY) * ease;
+
+                if (state.descendProgress >= 1) {
+                    // Remove pickups that dropped below danger row
+                    state.pickups = state.pickups.filter(p => p.row < DANGER_ROW);
+                    const lost = state.blocks.some(b => b.row >= DANGER_ROW);
+                    if (lost) {
+                        state.phase = 'GAMEOVER';
+                        finalScoreEl.textContent = state.score.toLocaleString();
+                        finalWaveEl.textContent = String(state.wave);
+                        gameOverModal.classList.remove('hidden');
+                    } else {
+                        state.phase = 'AIMING';
+                        computeTrajectoryPreview();
+                    }
+                }
+                return;
+            }
+
+            // Phase: SHOOTING
+            if (state.phase === 'SHOOTING') {
+                const simDt = dt * state.speedMult;
+
+                // Emit volley orbs in rapid succession
+                if (state.volleyRemaining > 0) {
+                    state.volleyTimer -= simDt;
+                    while (state.volleyTimer <= 0 && state.volleyRemaining > 0) {
+                        state.volleyRemaining--;
+                        state.volleyTimer += 0.052;
+                        state.balls.push({
+                            x: state.launchX,
+                            y: LAUNCH_Y,
+                            vx: Math.cos(state.volleyAngle) * BASE_BALL_SPEED,
+                            vy: Math.sin(state.volleyAngle) * BASE_BALL_SPEED,
+                            speedBoost: 1.0,
+                            trail: [],
+                            hitPickups: new Set(),
+                            age: 0
+                        });
+                    }
+                }
+
+                // Sub-stepped physics to prevent tunneling at high speed
+                const subSteps = 3;
+                const stepDt = simDt / subSteps;
+
+                for (let step = 0; step < subSteps; step++) {
+                    for (let i = state.balls.length - 1; i >= 0; i--) {
+                        const ball = state.balls[i];
+                        ball.age += stepDt;
+                        ball.x += ball.vx * stepDt;
+                        ball.y += ball.vy * stepDt;
+
+                        if (step === subSteps - 1) {
+                            ball.trail.push({ x: ball.x, y: ball.y });
+                            const maxTrail = ball.speedBoost > 1.15 ? 12 : 6;
+                            if (ball.trail.length > maxTrail) ball.trail.shift();
+                        }
+
+                        // Wall collisions
+                        if (ball.x < BALL_R) {
+                            ball.x = BALL_R;
+                            ball.vx = Math.abs(ball.vx);
+                        } else if (ball.x > LOGICAL_W - BALL_R) {
+                            ball.x = LOGICAL_W - BALL_R;
+                            ball.vx = -Math.abs(ball.vx);
+                        }
+                        if (ball.y < BALL_R) {
+                            ball.y = BALL_R;
+                            ball.vy = Math.abs(ball.vy);
+                        }
+
+                        // Prevent flat horizontal infinite loops
+                        if (Math.abs(ball.vy) < 42 && ball.age > 0.6) {
+                            ball.vy += (ball.vy >= 0 ? 1 : -1) * 28;
+                        }
+
+                        // Floor return
+                        if (ball.y >= LAUNCH_Y + 2 && ball.vy > 0) {
+                            if (state.nextLaunchX === null) state.nextLaunchX = ball.x;
+                            state.balls.splice(i, 1);
+                            continue;
+                        }
+
+                        // Pickup collisions (Pachinko bumper treats & splitters)
+                        for (const p of state.pickups) {
+                            if (ball.hitPickups.has(p.id)) continue;
+                            const dist = Math.hypot(ball.x - p.x, ball.y - p.y);
+                            if (dist < BALL_R + 14) {
+                                ball.hitPickups.add(p.id);
+                                p.hitsThisTurn++;
+                                p.pulse = 1;
+                                state.turnFever++;
+
+                                // Hyper-streaking velocity boost!
+                                ball.speedBoost = Math.min(1.48, ball.speedBoost + 0.16);
+                                const curSpd = Math.hypot(ball.vx, ball.vy) || BASE_BALL_SPEED;
+                                const targetSpd = BASE_BALL_SPEED * ball.speedBoost;
+                                ball.vx = (ball.vx / curSpd) * targetSpd;
+                                ball.vy = (ball.vy / curSpd) * targetSpd;
+
+                                const fwTier = Math.min(7, 1 + p.hitsThisTurn);
+
+                                if (p.kind === 'plus1' || p.kind === 'plus2' || p.kind === 'plus3') {
+                                    const bonus = p.kind === 'plus3' ? 3 : (p.kind === 'plus2' ? 2 : 1);
+                                    if (p.hitsThisTurn === 1) {
+                                        state.pendingExtraBalls += bonus;
+                                        spawnFloatingText(p.x, p.y - 10, `+${bonus} ORB${bonus > 1 ? 'S' : ''}`, '#fbcfe8');
+                                    } else {
+                                        state.score += 15 * p.hitsThisTurn;
+                                        spawnFloatingText(p.x, p.y - 10, `FEVER ×${p.hitsThisTurn}!`, '#fef08a');
+                                    }
+                                    SoundEngine.playTreat(p.hitsThisTurn, p.x);
+                                    spawnOverTheTopFirework(p.x, p.y, fwTier, 'lotus');
+                                    if (p.hitsThisTurn === 2) {
+                                        triggerCourtSpirit('maiden', `🎆 PACHINKO FEVER ×${state.turnFever} — 3D LOTUS SKYFIRE!`);
+                                    }
+                                    updateHUD();
+                                } else if (p.kind === 'split2' || p.kind === 'split3') {
+                                    const copies = p.kind === 'split3' ? 2 : 1;
+                                    SoundEngine.playSplit(p.x);
+                                    spawnOverTheTopFirework(p.x, p.y, fwTier + 1, 'mystic');
+                                    spawnFloatingText(p.x, p.y - 12, p.kind === 'split3' ? '×3 SPLIT!' : '×2 SPLIT!', '#67e8f9');
+                                    if (p.hitsThisTurn === 1) {
+                                        triggerCourtSpirit('sage', '⚡ MYSTIC OVERDRIVE — ORBS MULTIPLIED & ACCELERATED!');
+                                    }
+                                    const baseAng = Math.atan2(ball.vy, ball.vx);
+                                    for (let c = 0; c < copies; c++) {
+                                        if (state.balls.length >= MAX_ACTIVE_BALLS) break;
+                                        const spread = (c === 0 ? 1 : -1) * (0.22 + Math.random() * 0.14);
+                                        const newAng = baseAng + spread;
+                                        const child = {
+                                            x: ball.x,
+                                            y: ball.y,
+                                            vx: Math.cos(newAng) * targetSpd,
+                                            vy: Math.sin(newAng) * targetSpd,
+                                            speedBoost: ball.speedBoost,
+                                            trail: [{ x: ball.x, y: ball.y }],
+                                            hitPickups: new Set([p.id]),
+                                            age: 0
+                                        };
+                                        state.balls.push(child);
+                                    }
+                                }
+                            }
+                        }
+
+                        // Block collisions
+                        const pad = 2.0;
+                        for (let bi = state.blocks.length - 1; bi >= 0; bi--) {
+                            const b = state.blocks[bi];
+                            const minX = b.x + pad;
+                            const maxX = b.x + CELL - pad;
+                            const minY = b.y + pad;
+                            const maxY = b.y + CELL - pad;
+
+                            const closestX = Math.max(minX, Math.min(ball.x, maxX));
+                            const closestY = Math.max(minY, Math.min(ball.y, maxY));
+                            const dx = ball.x - closestX;
+                            const dy = ball.y - closestY;
+                            const distSq = dx * dx + dy * dy;
+
+                            if (distSq < BALL_R * BALL_R) {
+                                const dist = Math.sqrt(distSq) || 0.001;
+                                const nx = dx / dist;
+                                const ny = dy / dist;
+
+                                // Push out of penetration
+                                ball.x = closestX + nx * (BALL_R + 0.35);
+                                ball.y = closestY + ny * (BALL_R + 0.35);
+
+                                // Reflect velocity
+                                const dot = ball.vx * nx + ball.vy * ny;
+                                if (dot < 0) {
+                                    ball.vx -= 2 * dot * nx;
+                                    ball.vy -= 2 * dot * ny;
+                                }
+
+                                // Apply damage
+                                b.hp -= 1;
+                                b.hitFlash = 1;
+                                state.score += 10;
+                                state.hitCombo++;
+
+                                if (b.hp <= 0) {
+                                    const bxCenter = b.x + CELL / 2;
+                                    const byCenter = b.y + CELL / 2;
+                                    const colr = getBlockPalette(b.maxHp, b.special).fill;
+                                    spawnParticles(bxCenter, byCenter, colr, 11);
+                                    const dangerLevel = Math.max(0, b.row - (DANGER_ROW - 4)); // 1..3 for bottom 3 rows
+                                    state.blocks.splice(bi, 1);
+                                    state.blocksBroken++;
+                                    checkMuseReveal(dangerLevel >= 3);
+                                    if (b.special) {
+                                        detonateBomb(b);
+                                    } else if (dangerLevel >= 1) {
+                                        // Menacing bottom-zone blocks explode with EXTRA 3D fireworks & ember fires!
+                                        const clutchTier = Math.min(7, 3 + dangerLevel * 2);
+                                        state.turnFever += dangerLevel + 1;
+                                        spawnOverTheTopFirework(bxCenter, byCenter, clutchTier, 'clutch');
+                                        addBoardLight(bxCenter, byCenter, 190, '#f43f5e', 0.95, 0.65);
+                                        igniteBoardFire(bxCenter, byCenter, 6.2);
+                                        if (dangerLevel >= 2) {
+                                            igniteBoardFire(bxCenter + (Math.random() - 0.5) * 34, byCenter - 10, 5.2);
+                                            spawnFloatingText(
+                                                bxCenter,
+                                                byCenter - 10,
+                                                dangerLevel === 3 ? 'CRITICAL BURST!!' : 'CLUTCH FIREWORKS!',
+                                                '#fef08a'
+                                            );
+                                            triggerCourtSpirit('maiden', '🔥 DANGER BLOCK SHATTERED — 3D CLUTCH FIREWORKS!');
+                                        } else {
+                                            spawnFloatingText(bxCenter, byCenter - 8, 'DANGER POP!', '#fda4af');
+                                        }
+                                        SoundEngine.playBlockShatter(bxCenter, byCenter, ball.speedBoost);
+                                    } else {
+                                        SoundEngine.playBlockShatter(bxCenter, byCenter, ball.speedBoost);
+                                    }
+                                    updateHUD();
+                                } else {
+                                    SoundEngine.playBlockHit(b.x + CELL / 2, b.y + CELL / 2, b.hp, ball.speedBoost);
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (state.volleyRemaining === 0 && state.balls.length === 0) {
+                    endTurnAndDescend();
+                }
+            }
+        }
+
+        // =====================================================================
+        // 12. BOARD RENDERING
+        // =====================================================================
+        function drawRoundedRect(x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        function getBlockPalette(hp, special) {
+            if (special === 'bomb_row') {
+                return { fill: '#ea580c', light: '#fed7aa', border: '#fef08a', text: '#ffffff' };
+            }
+            if (special === 'bomb_area') {
+                return { fill: '#dc2626', light: '#fecaca', border: '#fde047', text: '#ffffff' };
+            }
+            if (hp <= 3)  return { fill: '#0d9488', light: '#5eead4', border: '#99f6e4', text: '#f0fdfa' };
+            if (hp <= 8)  return { fill: '#2563eb', light: '#93c5fd', border: '#bfdbfe', text: '#eff6ff' };
+            if (hp <= 15) return { fill: '#9333ea', light: '#d8b4fe', border: '#e9d5ff', text: '#faf5ff' };
+            if (hp <= 25) return { fill: '#db2777', light: '#f9a8d4', border: '#fbcfe8', text: '#fdf2f8' };
+            return { fill: '#b45309', light: '#fde68a', border: '#fef08a', text: '#fffbeb' };
+        }
+
+        function render(now) {
+            ctx.save();
+
+            // Subtle screen shake on big 3D fireworks & dragon bombs
+            if (state.shakeTime > 0) {
+                const mag = state.shakeIntensity * (state.shakeTime / 0.25);
+                ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+            }
+
+            // 1. Obsidian Court Backdrop + Faint Tactical Grid
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+            bgGrad.addColorStop(0, '#120518');
+            bgGrad.addColorStop(0.55, '#0b0310');
+            bgGrad.addColorStop(1, '#180514');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.055)';
+            ctx.lineWidth = 1;
+            for (let c = 1; c < COLS; c++) {
+                ctx.beginPath();
+                ctx.moveTo(c * CELL, TOP_OFFSET);
+                ctx.lineTo(c * CELL, TOP_OFFSET + ROWS * CELL);
+                ctx.stroke();
+            }
+            for (let r = 0; r <= ROWS; r++) {
+                ctx.beginPath();
+                ctx.moveTo(0, TOP_OFFSET + r * CELL);
+                ctx.lineTo(LOGICAL_W, TOP_OFFSET + r * CELL);
+                ctx.stroke();
+            }
+
+            // 2. Ambient Embers & Petals
+            for (const p of state.ambientPetals) {
+                ctx.fillStyle = p.isGold ? 'rgba(253, 224, 71, 0.25)' : 'rgba(244, 63, 94, 0.25)';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 2B. Dynamic 3D Firework & Board Fire Illumination Pools on the Field
+            if (state.boardLights.length > 0 || state.boardFires.length > 0) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                for (const lt of state.boardLights) {
+                    const frac = Math.max(0, lt.life / lt.maxLife);
+                    const grad = ctx.createRadialGradient(lt.x, lt.y, 4, lt.x, lt.y, lt.radius);
+                    grad.addColorStop(0, lt.color);
+                    grad.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.globalAlpha = frac * lt.intensity * 0.42;
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(lt.x, lt.y, lt.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                for (const f of state.boardFires) {
+                    const fade = Math.min(1, f.life / 1.0);
+                    const flick = 0.85 + 0.15 * Math.sin(now * 0.028 + f.seed);
+                    const rad = 48 * f.size * flick;
+                    const grad = ctx.createRadialGradient(f.x, f.y, 2, f.x, f.y, rad);
+                    grad.addColorStop(0, 'rgba(251, 146, 60, 0.55)');
+                    grad.addColorStop(0.5, 'rgba(239, 68, 68, 0.24)');
+                    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    ctx.globalAlpha = fade;
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, rad, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // 3. Pulsing Danger Line
+            const dangerY = TOP_OFFSET + DANGER_ROW * CELL;
+            const dangerGlow = 0.28 + 0.25 * Math.sin(now * 0.006);
+            ctx.save();
+            ctx.strokeStyle = `rgba(244, 63, 94, ${dangerGlow})`;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([7, 6]);
+            ctx.beginPath();
+            ctx.moveTo(0, dangerY);
+            ctx.lineTo(LOGICAL_W, dangerY);
+            ctx.stroke();
+            ctx.restore();
+
+            // 4. Draw Smaller Sleek Blocks on 10x13 Grid (with Menacing Danger Glow & Dynamic Lighting)
+            const pad = 2.0;
+            for (const b of state.blocks) {
+                const pal = getBlockPalette(b.hp, b.special);
+                const dangerLevel = Math.max(0, b.row - (DANGER_ROW - 4)); // 1..3 near bottom
+                const dangerPulse = dangerLevel > 0
+                    ? (0.5 + 0.5 * Math.sin(now * (0.008 + dangerLevel * 0.005) + b.id))
+                    : 0;
+                const jitterX = dangerLevel === 3 ? (Math.sin(now * 0.055 + b.id) * 0.85) : 0;
+                const jitterY = dangerLevel === 3 ? (Math.cos(now * 0.062 + b.id) * 0.6) : 0;
+
+                const bx = b.x + pad + jitterX;
+                const by = b.y + pad + jitterY;
+                const bw = CELL - pad * 2;
+                const bh = CELL - pad * 2;
+                const cx = bx + bw / 2;
+                const cy = by + bh / 2;
+
+                let litAmount = 0;
+                for (const lt of state.boardLights) {
+                    const d = Math.hypot(cx - lt.x, cy - lt.y);
+                    if (d < lt.radius) {
+                        litAmount = Math.max(litAmount, (1 - d / lt.radius) * (lt.life / lt.maxLife) * lt.intensity);
+                    }
+                }
+
+                ctx.save();
+                if (dangerLevel > 0) {
+                    ctx.shadowColor = dangerLevel === 3 ? '#ff1e56' : '#e11d48';
+                    ctx.shadowBlur = 6 + dangerLevel * 6 + dangerPulse * (6 + dangerLevel * 3);
+                } else if (b.special) {
+                    const pulse = 0.5 + 0.5 * Math.sin(now * 0.009 + b.id);
+                    ctx.shadowColor = b.special === 'bomb_row' ? '#f97316' : '#ef4444';
+                    ctx.shadowBlur = 7 + pulse * 7;
+                }
+
+                const g = ctx.createLinearGradient(bx, by, bx, by + bh);
+                g.addColorStop(0, b.hitFlash > 0.15 ? '#ffffff' : (dangerLevel >= 2 ? '#fda4af' : pal.light));
+                g.addColorStop(0.28, b.hitFlash > 0.15 ? '#fef08a' : (dangerLevel === 3 ? '#be123c' : pal.fill));
+                g.addColorStop(1, dangerLevel >= 2 ? '#2c0412' : '#1b0812');
+                drawRoundedRect(bx, by, bw, bh, 6);
+                ctx.fillStyle = g;
+                ctx.fill();
+
+                if (litAmount > 0.05) {
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.fillStyle = `rgba(254, 240, 138, ${Math.min(0.42, litAmount * 0.45)})`;
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                if (dangerLevel >= 2) {
+                    ctx.strokeStyle = `rgba(254, 240, 138, ${0.32 + dangerPulse * 0.55})`;
+                    ctx.lineWidth = 1.1;
+                    ctx.beginPath();
+                    ctx.moveTo(bx + 4, by + bh - 5);
+                    ctx.lineTo(bx + bw * 0.38, by + bh * 0.56);
+                    ctx.lineTo(bx + bw * 0.64, by + bh * 0.72);
+                    ctx.lineTo(bx + bw - 4, by + 6);
+                    ctx.stroke();
+                }
+
+                ctx.lineWidth = dangerLevel > 0 ? (1.6 + dangerLevel * 0.35) : (b.special ? 1.8 : 1.1);
+                ctx.strokeStyle = b.hitFlash > 0.15
+                    ? '#ffffff'
+                    : (dangerLevel > 0
+                        ? `rgba(254, 205, 211, ${0.65 + dangerPulse * 0.35})`
+                        : pal.border);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                if (b.special) {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.font = '700 8.5px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(b.special === 'bomb_row' ? '↔🐉↔' : '🐉', cx, by + 9.5);
+                } else if (dangerLevel === 3) {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.font = '700 7.5px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('🔥', cx, by + 8.5);
+                }
+
+                ctx.fillStyle = b.hitFlash > 0.2 ? '#1c0913' : pal.text;
+                ctx.font = '800 13px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(String(b.hp), cx, cy + (b.special || dangerLevel === 3 ? 6 : 0.5));
+                ctx.restore();
+            }
+
+            // 4B. Scorched Glowing Ember Base on the Pinball Surface (3D Volumetric Flames & Smoke rise on #fxCanvas)
+            if (state.boardFires.length > 0) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                for (const f of state.boardFires) {
+                    const fade = Math.min(1, f.life / 1.1);
+                    const pulse = 0.8 + 0.2 * Math.sin(now * 0.032 + f.seed);
+                    const coalR = 8.5 * f.size * pulse;
+                    const cg = ctx.createRadialGradient(f.x, f.y, 1, f.x, f.y, coalR);
+                    cg.addColorStop(0, `rgba(255, 250, 210, ${fade * 0.9})`);
+                    cg.addColorStop(0.5, `rgba(249, 115, 22, ${fade * 0.6})`);
+                    cg.addColorStop(1, 'rgba(185, 28, 28, 0)');
+                    ctx.fillStyle = cg;
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, coalR, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // 5. Draw Special Treats & Mystic Splitters
+            for (const p of state.pickups) {
+                const isSplit = (p.kind === 'split2' || p.kind === 'split3');
+                const breath = 1 + 0.08 * Math.sin(now * 0.008 + p.id) + p.pulse * 0.3;
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.scale(breath, breath);
+
+                if (isSplit) {
+                    const col = p.kind === 'split3' ? '#c084fc' : '#22d3ee';
+                    ctx.save();
+                    ctx.rotate(now * 0.003 * (p.kind === 'split3' ? -1 : 1));
+                    ctx.strokeStyle = col;
+                    ctx.lineWidth = 2;
+                    ctx.shadowColor = col;
+                    ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -13);
+                    ctx.lineTo(13, 0);
+                    ctx.lineTo(0, 13);
+                    ctx.lineTo(-13, 0);
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '800 10px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(p.kind === 'split3' ? '×3' : '×2', 0, 0.5);
+                } else {
+                    const col = p.kind === 'plus3' ? '#fde047' : (p.kind === 'plus2' ? '#f472b6' : '#34d399');
+                    ctx.shadowColor = col;
+                    ctx.shadowBlur = 12;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(20, 8, 24, 0.88)';
+                    ctx.fill();
+                    ctx.lineWidth = 2.2;
+                    ctx.strokeStyle = col;
+                    ctx.stroke();
+
+                    ctx.fillStyle = col;
+                    ctx.font = '800 10px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    const lbl = p.kind === 'plus3' ? '+3' : (p.kind === 'plus2' ? '+2' : '+1');
+                    ctx.fillText(lbl, 0, 0.5);
+                }
+                ctx.restore();
+            }
+
+            // 6. Bomb Beam & Shockwave Effects
+            for (const bm of state.beamEffects) {
+                const alpha = bm.life / bm.maxLife;
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                if (bm.type === 'row') {
+                    const g = ctx.createLinearGradient(0, bm.y - 22, 0, bm.y + 22);
+                    g.addColorStop(0, 'rgba(249, 115, 22, 0)');
+                    g.addColorStop(0.5, `rgba(254, 240, 138, ${alpha * 0.9})`);
+                    g.addColorStop(1, 'rgba(249, 115, 22, 0)');
+                    ctx.fillStyle = g;
+                    ctx.fillRect(0, bm.y - 22, LOGICAL_W, 44);
+                } else {
+                    const rad = (1 - alpha) * bm.maxR;
+                    ctx.strokeStyle = `rgba(254, 240, 138, ${alpha})`;
+                    ctx.lineWidth = 4 * alpha + 1;
+                    ctx.beginPath();
+                    ctx.arc(bm.x, bm.y, rad, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // 7. 8-Bounce Swept-Circle Trajectory Sightline (When Aiming)
+            if (state.phase === 'AIMING' && state.previewPath.length >= 2) {
+                ctx.save();
+                ctx.lineCap = 'round';
+                for (let i = 0; i < state.previewPath.length - 1; i++) {
+                    const a = state.previewPath[i];
+                    const b = state.previewPath[i + 1];
+                    const bIdx = b.bounce;
+                    const fade = Math.max(0.2, 1 - (bIdx - 1) * 0.105);
+
+                    let segCol = `rgba(254, 240, 138, ${fade})`; // Bounces 1-2: Ivory-Gold
+                    if (bIdx >= 3 && bIdx <= 5) segCol = `rgba(251, 113, 133, ${fade})`; // 3-5: Crimson-Rose
+                    if (bIdx >= 6) segCol = `rgba(56, 189, 248, ${fade})`; // 6-8: Celestial Cyan
+
+                    ctx.strokeStyle = segCol;
+                    ctx.lineWidth = Math.max(1.2, 2.4 - bIdx * 0.16);
+                    ctx.setLineDash([6, 6]);
+                    ctx.lineDashOffset = -(now * 0.045);
+                    ctx.beginPath();
+                    ctx.moveTo(a.x, a.y);
+                    ctx.lineTo(b.x, b.y);
+                    ctx.stroke();
+
+                    // Glowing ricochet impact ring at each bounce point
+                    if (!b.isFloor) {
+                        ctx.setLineDash([]);
+                        ctx.beginPath();
+                        ctx.arc(b.x, b.y, 4.2, 0, Math.PI * 2);
+                        ctx.strokeStyle = segCol;
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    }
+                }
+                ctx.restore();
+            }
+
+            // 8. Launcher Orb & Count Indicator
+            ctx.save();
+            ctx.shadowColor = '#fbbf24';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(state.launchX, LAUNCH_Y, BALL_R + 1.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            if (state.phase === 'AIMING') {
+                ctx.fillStyle = '#fde68a';
+                ctx.font = '700 10px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`×${state.ballCount}`, state.launchX, LAUNCH_Y - 12);
+            }
+
+            // 9. Active Balls with Hyper-Streaking Comet Trails
+            for (const ball of state.balls) {
+                const isHyper = ball.speedBoost > 1.14;
+                if (ball.trail.length > 1) {
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    for (let t = 1; t < ball.trail.length; t++) {
+                        const frac = t / ball.trail.length;
+                        ctx.strokeStyle = isHyper
+                            ? `rgba(56, 189, 248, ${frac * 0.72})`
+                            : `rgba(254, 240, 138, ${frac * 0.45})`;
+                        ctx.lineWidth = BALL_R * (isHyper ? 1.85 : 1.25) * frac;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(ball.trail[t - 1].x, ball.trail[t - 1].y);
+                        ctx.lineTo(ball.trail[t].x, ball.trail[t].y);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+
+                ctx.save();
+                ctx.shadowColor = isHyper ? '#22d3ee' : '#fbbf24';
+                ctx.shadowBlur = isHyper ? 12 : 7;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 10. Board Sparks & Floating Texts
+            for (const pt of state.particles) {
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            for (const ft of state.floatingTexts) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.font = '800 12px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#000000';
+                ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            // Additive Pachinko Fever Flash
+            if (state.feverFlash > 0) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = `rgba(251, 191, 36, ${state.feverFlash * 0.16})`;
+                ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        // =====================================================================
+        // 13. INPUT HANDLING (Drag Side-to-Side to Aim, Release to Shoot)
+        // =====================================================================
+        function getPointerLogical(clientX, clientY) {
+            const rect = boardWrapper.getBoundingClientRect();
+            return {
+                x: ((clientX - rect.left) / (rect.width || 1)) * LOGICAL_W,
+                y: ((clientY - rect.top) / (rect.height || 1)) * LOGICAL_H
+            };
+        }
+
+        function onPointerDown(clientX, clientY) {
+            if (state.phase !== 'AIMING') return;
+            SoundEngine.ensure();
+            const pt = getPointerLogical(clientX, clientY);
+            state.isDragging = true;
+            state.dragStartX = pt.x;
+            updateAimFromPointer(pt.x, pt.y);
+        }
+
+        function onPointerMove(clientX, clientY) {
+            if (!state.isDragging || state.phase !== 'AIMING') return;
+            const pt = getPointerLogical(clientX, clientY);
+            updateAimFromPointer(pt.x, pt.y);
+        }
+
+        function updateAimFromPointer(px, py) {
+            // Natural hybrid aiming: direct aim above launcher + smooth side-to-side finger sweep
+            const dx = px - state.launchX;
+            const dy = Math.min(-24, py - LAUNCH_Y);
+            let angle = Math.atan2(dy, dx);
+            const minAngle = -Math.PI + 0.14;
+            const maxAngle = -0.14;
+            state.aimAngle = Math.max(minAngle, Math.min(maxAngle, angle));
+            computeTrajectoryPreview();
+        }
+
+        function onPointerUp() {
+            if (!state.isDragging) return;
+            state.isDragging = false;
+            if (state.phase === 'AIMING') {
+                fireVolley();
+            }
+        }
+
+        canvas.addEventListener('mousedown', (e) => onPointerDown(e.clientX, e.clientY));
+        window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', () => onPointerUp());
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                e.preventDefault();
+                onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (state.isDragging && e.touches.length > 0) {
+                e.preventDefault();
+                onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', () => onPointerUp());
+
+        // Keyboard fine-aim + Space to fire
+        window.addEventListener('keydown', (e) => {
+            if (state.phase !== 'AIMING') return;
+            if (e.key === 'ArrowLeft') {
+                state.aimAngle = Math.max(-Math.PI + 0.14, state.aimAngle - 0.05);
+                computeTrajectoryPreview();
+            } else if (e.key === 'ArrowRight') {
+                state.aimAngle = Math.min(-0.14, state.aimAngle + 0.05);
+                computeTrajectoryPreview();
+            } else if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                fireVolley();
+            }
+        });
+
+        // Control Buttons
+        btnSpeed.addEventListener('click', () => {
+            state.speedMult = state.speedMult === 1 ? 2 : 1;
+            btnSpeed.textContent = `⚡ Speed: ${state.speedMult}×`;
+            btnSpeed.classList.toggle('active-toggle', state.speedMult === 2);
+        });
+
+        btnRecall.addEventListener('click', () => recallVolley());
+
+        btnSound.addEventListener('click', () => {
+            SoundEngine.setEnabled(!SoundEngine.enabled);
+            btnSound.textContent = SoundEngine.enabled ? '🔊 Audio: On' : '🔇 Audio: Off';
+        });
+
+        btnRestart.addEventListener('click', () => resetGame());
+        btnPlayAgain.addEventListener('click', () => resetGame());
+
+        window.addEventListener('resize', () => {
+            resizeCanvases();
+            computeTrajectoryPreview();
+        });
+
+        // =====================================================================
+        // 14. MAIN ANIMATION LOOP (Started cleanly on window.onload)
+        // =====================================================================
+        let lastTime = 0;
+
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+            lastTime = now;
+
+            update(dt, now);
+            render(now);
+            updateAndDrawFullScreenFX(dt, now);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            resizeCanvases();
+            resetGame();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    })();
+    </script>
+</body>
+</html>

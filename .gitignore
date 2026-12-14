@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.chrome-debug/
+.pinwar-debug.json
+.pwctl.json
+captures/
+*.log
+.DS_Store
+# raw art drops (organize.py extracts what the game needs into assets/cast/<id>/)
+assets/cast/*.zip
+# downloaded music originals (npm run music fetches them again)
+assets/music/src/
+.chrome-debug/
+.vite/
