@@ -16,7 +16,7 @@
 //   reload                          reload the game tab
 //   clients                         list browsers connected to the debug bridge
 //   state                           game state summary (JSON)
-//   eval <js>                       evaluate JS in the page (expression, or statements with return)
+//   eval <js> [--file F] [--device D]   evaluate in the page (--device: in a fresh emulated tab)
 //   shot [file] [--device D] [--setup JS]  screenshot (CDP: composited page; bridge: WebGPU canvas);
 //                                   with --device, --setup runs in the emulated tab first
 //   audio <sec> [file]              record the game's audio output → WAV + .events.json
@@ -54,6 +54,28 @@ const DEVICES = {
   'ipad': {
     width: 820, height: 1180, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     ua: 'Mozilla/5.0 (iPad; CPU OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+  },
+  // iPhone Duo (foldable): outer screen 1398x2034 and inner 1878x2670 px, both @3x
+  'iphone-duo': {
+    width: 466, height: 678, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+    ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+  },
+  'iphone-duo-open': {
+    width: 890, height: 626, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+    ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+  },
+  'iphone-duo-open-tall': {
+    width: 626, height: 890, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+    ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+  },
+  'iphone-15-landscape': {
+    width: 852, height: 393, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+    ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+  },
+  // the unfolded Duo in Safari with its toolbar showing
+  'iphone-duo-open-safari': {
+    width: 890, height: 560, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+    ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
   },
   'desktop': { width: 1440, height: 900, deviceScaleFactor: 2, isMobile: false, hasTouch: false },
 };
@@ -254,6 +276,20 @@ const commands = {
   async eval() {
     const code = flags.file ? fs.readFileSync(String(flags.file), 'utf8') : pos.join(' ');
     if (!code) die('eval needs code');
+    if (flags.device && !useBridge) {
+      // --device D: run in a fresh emulated tab (the main game tab is left untouched), then close it
+      const b = await browser();
+      const main = await gamePage();
+      const temp = await b.newPage();
+      try {
+        await applyDevice(temp, flags.device);
+        await temp.goto(flags.url || main.url(), { waitUntil: 'load' });
+        await new Promise((r) => setTimeout(r, Number(flags.wait || 2500)));
+        await temp.bringToFront();
+        print(await temp.evaluate(code));
+      } finally { await temp.close(); }
+      return;
+    }
     print(await exec('eval', { code }, Number(flags.timeout || 60000)));
   },
 

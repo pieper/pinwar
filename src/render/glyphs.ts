@@ -41,7 +41,8 @@ export function buildGlyphAtlas(): { data: Uint8Array; size: number } {
   const cv = document.createElement('canvas');
   cv.width = CELL; cv.height = CELL;
   const ctx = cv.getContext('2d', { willReadFrequently: true })!;
-  const font = `700 ${Math.round(CELL * 0.72)}px Futura, "Avenir Next Condensed", "Avenir Next", "Helvetica Neue", Arial, sans-serif`;
+  // numerals fill most of the cell (the quad is drawn condensed to 0.62 wide): bigger, bolder digits on phones
+  const font = `800 ${Math.round(CELL * 0.8)}px Futura, "Avenir Next Condensed", "Avenir Next", "Helvetica Neue", Arial, sans-serif`;
   for (let g = 0; g < GLYPHS.length; g++) {
     ctx.clearRect(0, 0, CELL, CELL);
     ctx.fillStyle = '#fff';

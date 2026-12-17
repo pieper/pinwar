@@ -128,9 +128,99 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #06020a; col
   /* phones: a compact card in the gap between the hint bar and the backglass, never over it */
   #hud .reveal { top: calc(max(8px, env(safe-area-inset-top)) + 84px); left: 50%; transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); padding: 6px; gap: 8px; }
   #hud .reveal.in { animation: slidedown 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
-  #hud .reveal .face { width: 44px; height: 58px; }
-  #hud .reveal .name { font-size: 15px; }
+  #hud .reveal .face { width: 60px; height: 80px; }
+  #hud .reveal .name { font-size: 16px; }
   #hud .reveal .case { display: none; }
   #hud .cast .bio { flex-direction: column; } #hud .cast .bio .big { width: 62%; align-self: center; }
   #hud .cast .grid { grid-template-columns: repeat(4, 1fr); gap: 6px; } #hud .cast .tile { padding: 4px; }
 }
+
+/* ---------- rails: the wide layout (landscape phones, unfolded foldables, tablets, desktop) ---------- */
+#hud .rail { display: contents; }
+#hud .person { display: none; }
+#hud.wide { --rail: clamp(158px, 21vw, 290px); }
+#hud.wide .rail { position: absolute; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom));
+  width: var(--rail); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+#hud.wide .rail.left { left: max(8px, env(safe-area-inset-left)); }
+#hud.wide .rail.right { right: max(8px, env(safe-area-inset-right)); }
+#hud.wide .bar { position: static; flex: none; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; }
+#hud.wide .stats { gap: 5px; }
+#hud.wide .stat { flex: 1 1 0; min-width: 0; padding: 4px 2px; }
+#hud.wide .stat b { font-size: clamp(16px, 1.9vw, 24px); }
+#hud.wide .stat label { font-size: 9px; letter-spacing: 0.14em; }
+#hud.wide .announce { position: static; flex: none; transform: none; max-width: none; white-space: normal; text-overflow: clip;
+  text-align: center; border-radius: 10px; padding: 6px 8px; font-size: 12px; line-height: 1.35;
+  background: linear-gradient(180deg, #3a0712e0, #1a040ae0); border: 1px solid #d4a24c55; }
+#hud.wide .controls { position: static; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0; }
+#hud.wide .controls button { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 12px; min-width: 0; white-space: nowrap; }
+#hud.wide .controls button i { margin: 0; }
+#hud.wide .controls button:last-child { grid-column: 1 / -1; }
+#hud.wide .music { position: static; flex: none; max-width: none; min-height: 40px; font-size: 11px; }
+#hud.wide .music .by { padding-left: 0; font-size: 9.5px; }
+#hud.wide .person { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; gap: 2px; padding: 7px; border-radius: 12px;
+  pointer-events: auto; cursor: pointer; text-align: center; background: linear-gradient(180deg, #1a050cee, #0a0206ee);
+  border: 1px solid #d4a24c99; box-shadow: 0 10px 30px #000b; outline: none; }
+#hud.wide .person:focus-visible { border-color: #ffd98a; }
+#hud.wide .person .kick { font-size: 9.5px; font-weight: 700; letter-spacing: 0.2em; color: #5fe6ff; }
+#hud.wide .person.muse .kick { color: #ff6fb1; }
+#hud.wide .person .face { flex: 1 1 auto; min-height: 72px; width: 100%; aspect-ratio: 3 / 4; max-height: calc(var(--rail) * 4 / 3); }
+#hud.wide .person .face img[hidden] { display: none; }
+#hud.wide .person .nm { font-family: Didot, "Bodoni 72", Georgia, serif; font-size: clamp(14px, 1.5vw, 19px); color: #ffd98a; line-height: 1.15; margin-top: 3px; }
+#hud.wide .person .ep { font-family: Georgia, serif; font-style: italic; font-size: 11.5px; color: #ffe8bedd; }
+#hud.wide .person .sub { font-size: 10.5px; letter-spacing: 0.04em; color: #f3c66fcc; }
+#hud.wide .person.flash { animation: personflash 3.4s ease-out; }
+#hud.wide .person.flash .kick { color: #fff; }
+@keyframes personflash { 0% { box-shadow: 0 0 0 2px #ffd98a, 0 0 34px var(--neon, #ffd98a); transform: scale(1.03); }
+  30% { box-shadow: 0 0 0 1px #ffd98a, 0 0 22px var(--neon, #ffd98a); transform: none; } 100% { box-shadow: 0 10px 30px #000b; } }
+#hud.wide .reveal { display: none; }
+@media (max-height: 520px) {
+  #hud.wide .bar .brand { display: none; }
+  #hud.wide .person .ep { display: none; }
+}
+
+/* ---------- chapter card: the cast at full size when a major level is crossed ---------- */
+#hud .chapter { z-index: 5; }
+#hud .chapter .sheet { width: min(1000px, 96vw); max-height: 94vh; max-height: 94dvh; display: flex; flex-direction: column;
+  border-radius: 16px; border: 1px solid #d4a24c; background: #12030af6; box-shadow: 0 24px 70px #000, 0 0 40px #ff6fb122; overflow: hidden;
+  animation: chapterin 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+#hud .chapter .sheet.syndicate { box-shadow: 0 24px 70px #000, 0 0 50px #ff3b2f33; }
+#hud .chapter .sheet.champion { box-shadow: 0 24px 70px #000, 0 0 50px #5fe6ff2a; }
+@keyframes chapterin { from { transform: translateY(18px) scale(0.97); opacity: 0; } to { transform: none; opacity: 1; } }
+#hud .chapter .era { position: relative; flex: none; text-align: center; padding: 10px 44px 9px;
+  background: radial-gradient(120% 140% at 50% 0%, #7a0d1c 0%, #2a050d 60%, #12030a 100%); border-bottom: 1px solid #d4a24c66; }
+#hud .chapter .era .kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.24em; color: #f3c66f; }
+#hud .chapter .era h2 { margin: 2px 0 0; font-family: Didot, "Bodoni 72", Georgia, serif; font-size: clamp(20px, 3.2vw, 30px); letter-spacing: 0.1em; color: #ffd98a; }
+#hud .chapter .era .sub { font-family: Georgia, serif; font-style: italic; font-size: 13px; color: #ffe8becc; }
+#hud .chapter .skip { position: absolute; top: 8px; right: 8px; padding: 4px 9px; }
+#hud .chapter .page { flex: 1 1 auto; min-height: 0; display: flex; gap: 18px; padding: 14px 16px; overflow: hidden; }
+#hud .chapter .page .face { flex: none; width: min(40%, 380px); aspect-ratio: 3 / 4; align-self: flex-start; max-height: 100%;
+  border-width: 2px; box-shadow: 0 0 0 1px #000, 0 12px 40px #000c; }
+#hud .chapter .sheet.syndicate .face { border-color: #ff5a3c; }
+#hud .chapter .sheet.champion .face { border-color: #5fe6ff; }
+#hud .chapter .txt { flex: 1 1 auto; min-width: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding-right: 4px; }
+#hud .chapter .role { font-size: 10px; font-weight: 800; letter-spacing: 0.22em; color: #ff6a55; }
+#hud .chapter .sheet.champion .role { color: #5fe6ff; }
+#hud .chapter h3 { margin: 2px 0 0; font-family: Didot, "Bodoni 72", Georgia, serif; font-size: clamp(22px, 3vw, 30px); color: #ffd98a; line-height: 1.1; }
+#hud .chapter .epithet span { font-style: normal; font-family: Futura, sans-serif; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #ff9fca; }
+#hud .chapter .board { margin: 10px 0 4px; padding: 8px 10px 8px 12px; border-radius: 10px; background: #2a060fcc; border: 1px solid #d4a24c66; border-left: 3px solid #ffd98a; }
+#hud .chapter .board h4 { margin: 0 0 4px; font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase; color: #f3c66f; }
+#hud .chapter .board ul { margin: 0; padding-left: 16px; }
+#hud .chapter .board li { font-size: 13px; line-height: 1.45; color: #fff3d6; margin: 2px 0; }
+#hud .chapter .board li:first-child { font-weight: 700; }
+#hud .chapter blockquote { margin: 10px 0 6px; font-family: Georgia, serif; font-style: italic; color: #ffe3a6; font-size: 15px; line-height: 1.4; }
+#hud .chapter .facts { font-size: 11px; color: #f3c66fcc; }
+#hud .chapter .txt p { font-size: 13px; line-height: 1.55; color: #fef3c7dd; margin: 6px 0; user-select: text; -webkit-user-select: text; }
+#hud .chapter .why b { color: #f3c66f; }
+#hud .chapter footer { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 14px;
+  border-top: 1px solid #d4a24c44; background: #0d0207f0; }
+#hud .chapter .dots { display: flex; gap: 8px; }
+#hud .chapter .dot { width: 11px; height: 11px; padding: 0; border-radius: 50%; background: #3a0712; border: 1px solid #d4a24c; box-shadow: none; }
+#hud .chapter .dot.on { background: #ffd98a; }
+#hud .chapter .go { font-size: 14px; padding: 9px 18px; }
+/* portrait screens: the face on top, the story scrolling under it */
+#hud:not(.wide) .chapter .sheet { width: min(560px, 96vw); }
+#hud:not(.wide) .chapter .page { flex-direction: column; overflow: auto; -webkit-overflow-scrolling: touch; gap: 10px; padding: 10px 12px; }
+#hud:not(.wide) .chapter .page .face { flex: none; width: 100%; aspect-ratio: auto; height: min(33dvh, 90vw); align-self: stretch; }
+#hud:not(.wide) .chapter .board li { font-size: 12.5px; }
+#hud:not(.wide) .chapter .page .face img { object-position: 50% 22%; }
+#hud:not(.wide) .chapter .txt { overflow: visible; }

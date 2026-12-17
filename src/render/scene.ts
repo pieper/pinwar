@@ -7,9 +7,13 @@ import { boardToLocal, boardToWorld, localToWorld, S, TABLE_D, TABLE_W, tableMat
 import { blockMaterial, hexToLinear } from '../content/cast';
 import { FloatList, newScene, type FrameScene } from './renderer';
 import { MAX_LIGHTS } from './shaders';
-import { glyphIndex, ATLAS_COLS } from './glyphs';
+import { glyphIndex } from './glyphs';
 import { motifFor } from './tilemotifs';
 
+/** HP numeral height on a tile face (m; the tile is 0.11 m): as large as the digits fit. */
+const tileNumeralSize = (hp: number) => (hp >= 100 ? 0.058 : 0.07);
+/** Tile numerals never draw shorter than this on screen (CSS px): ~14 px digits. */
+const TILE_MIN_CSS = 24;
 /** Reel screen width as a fraction of the backglass width. */
 const LCD_FRAC = 0.5;
 import type { LcdSpin, LcdState } from './reels';
@@ -118,8 +122,11 @@ export class SceneBuilder {
   private sabotageReady = false;
   /** Golden Tulip visuals and the jackpot-reel LCD over the backglass. */
   private tulipVis = new Map<number, { pulse: number; flap: number }>();
-  private bgCenter: V3 = [0, 0, 0];
-  private bgSize: [number, number] = [1, 1];
+  bgCenter: V3 = [0, 0, 0];
+  bgSize: [number, number] = [1, 1];
+  /** Canvas device-pixel ratio and CSS width (set by the game): glyph floors are given in CSS px. */
+  dpr = 1;
+  viewCssW = 1;
   lcdUp = 0;
   /** Width of the reel screen as a fraction of the viewport width (last frame it was up). */
   lcdScreenFrac = 0.25;
@@ -561,10 +568,10 @@ export class SceneBuilder {
       const face = localToWorld([local[0], v.h + 0.008, local[2] + 0.008]);
       if (b.armored) {
         // vault wall: gold numerals on the gunmetal face (red-gold as it nears the line)
-        this.text(String(b.hp), face, b.hp >= 100 ? 0.05 : 0.062, [1.0, 0.78 - danger * 0.4, 0.38 - danger * 0.2], 0.25 + danger * 0.5);
+        this.text(String(b.hp), face, tileNumeralSize(b.hp), [1.0, 0.78 - danger * 0.4, 0.38 - danger * 0.2], 0.25 + danger * 0.5, false, this.tileFloor(face, b.hp));
       } else if (b.special !== 'bomb_keg') {
         const ink = danger > 0 ? [0.55 + danger * 0.3, 0.05, 0.03] : [0.07, 0.05, 0.045];
-        this.text(String(b.hp), face, b.hp >= 100 ? 0.05 : 0.062, ink, danger * 0.6, true);
+        this.text(String(b.hp), face, tileNumeralSize(b.hp), ink, danger * 0.6, true, this.tileFloor(face, b.hp));
       }
     }
     for (const id of this.blockVis.keys()) if (!live.has(id)) this.blockVis.delete(id);
@@ -1243,8 +1250,24 @@ export class SceneBuilder {
     this.text(PICKUP_LABEL[kind], localToWorld([lx, top + bob, lz]), 0.06, [1.0, 0.92, 0.7], 0.45);
   }
 
-  /** Overlay text; `ink` draws dark numerals with a pale rim (for tile faces). */
-  private text(str: string, center: V3, size: number, color: ArrayLike<number>, glow: number, ink = false) {
+  /**
+   * The least on-screen height for a tile's numeral (CSS px): TILE_MIN_CSS, but never so tall that the
+   * digits spill past the tile's own width (short landscape screens draw tiles under 20 px wide).
+   */
+  private tileFloor(face: V3, hp: number) {
+    if (!this.camRef) return TILE_MIN_CSS;
+    const a = this.camRef.project([face[0] - BLOCK_W / 2, face[1], face[2]]), b = this.camRef.project([face[0] + BLOCK_W / 2, face[1], face[2]]);
+    const tileCss = Math.abs(b[0] - a[0]) * 0.5 * this.viewCssW;
+    const n = String(hp).length;
+    // glyph quads are 0.62 of their height wide and advance 0.68 of that per digit (glyph shader)
+    return Math.min(TILE_MIN_CSS, (tileCss * 0.94) / (0.62 * (1 + 0.68 * (n - 1))));
+  }
+
+  /**
+   * Overlay text; `ink` draws dark numerals with a pale rim (for tile faces). `minCss` is the least
+   * height of the glyph quad on screen, in CSS px (phones would otherwise shrink numerals to specks).
+   */
+  private text(str: string, center: V3, size: number, color: ArrayLike<number>, glow: number, ink = false, minCss = 16) {
     const G = this.scene.glyphs;
     const n = str.length;
     if (this.lcdRect && this.camRef) {
@@ -1256,7 +1279,7 @@ export class SceneBuilder {
       const o = G.alloc();
       const d = G.data;
       d[o] = center[0]; d[o + 1] = center[1]; d[o + 2] = center[2]; d[o + 3] = size;
-      d[o + 4] = glyphIndex(str[i]); d[o + 5] = i - (n - 1) / 2; d[o + 6] = ATLAS_COLS; d[o + 7] = ink ? -1 - glow : glow;
+      d[o + 4] = glyphIndex(str[i]); d[o + 5] = i - (n - 1) / 2; d[o + 6] = minCss * this.dpr; d[o + 7] = ink ? -1 - glow : glow;
       d[o + 8] = color[0]; d[o + 9] = color[1]; d[o + 10] = color[2]; d[o + 11] = 1;
     }
   }

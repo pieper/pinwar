@@ -2,15 +2,18 @@
 // camera framing, and the debug hooks used by pwctl.
 import { vec3 } from 'wgpu-matrix';
 import { Sim } from './sim/sim';
-import { BALL_R, BASE_BALL_SPEED, reelStopTimes, TICK_DT } from './sim/constants';
+import { BALL_R, BASE_BALL_SPEED, DANGER_ROW, reelStopTimes, TICK_DT } from './sim/constants';
+import { TREASURE_NAMES } from './sim/sim';
 import type { SimEvent } from './sim/types';
 import { resizeGpu, type Gpu } from './gpu/device';
 import { Renderer } from './render/renderer';
 import { SceneBuilder } from './render/scene';
 import { Camera, PRESETS } from './render/camera';
 import { BG_H, BG_W, loadPortraits, paintBackglass, portraitsLoaded, SLOT_NEON, SLOT_RECTS, type BackglassSlot, type BackglassState } from './render/backglass';
-import { blockMaterial, CHAMPIONS, MUSES } from './content/cast';
+import { blockMaterial, CHAMPIONS, MUSES, type CastCharacter } from './content/cast';
+import { chapterFor, isOffensiveWave, type BoardFacts, type Chapter } from './content/chapters';
 import { CastUI } from './ui/castui';
+import { ChapterUI } from './ui/chapterui';
 import { LCD_W, paintReels } from './render/reels';
 import { isAppleMobile, onFullscreenChange, standalone, toggleFullscreen } from './ui/fullscreen';
 import { Effects } from './fx/effects';
@@ -52,6 +55,18 @@ export class Game {
   private bgPaints = 0;
   private bgPaintMs = 0;
   private castUI!: CastUI;
+  private chapterUI!: ChapterUI;
+  /** A major level was crossed this turn: its chapter opens once the board has settled. */
+  private chapterDue: Chapter['kind'] | null = null;
+  private lastChapterWave = 0;
+  /** Cast featured in chapters this game (each appears once while others remain). */
+  private featured = new Set<string>();
+  /** The champion a chapter handed command to: they lead until the next chapter (no rotation meanwhile). */
+  private chapterCaptain: CastCharacter | null = null;
+  /** Modal cards open (gallery, chapter): the game is held paused while any is. */
+  private holds = 0;
+  private heldPaused = false;
+  private castHeld = false;
   private hudCache = '';
   private captures: Array<{ scale: number; resolve: (r: CaptureResult) => void }> = [];
   private turnWaiters: Array<() => void> = [];
@@ -88,23 +103,33 @@ export class Game {
       restart: () => this.restart(),
       cast: () => this.castUI.open(),
       fullscreen: () => this.toggleFullscreen(),
+      person: (id) => this.castUI.open(id),
     });
     if (standalone()) this.hud.el.fullscreen.hidden = true; // launched from the Home Screen: already full
     onFullscreenChange((on) => this.hud.setButton('fullscreen', on ? '⛶ Exit' : '⛶ Full', on));
     this.castUI = new CastUI(hudRoot);
+    this.chapterUI = new ChapterUI(hudRoot);
+    this.chapterUI.onOpen = (open) => this.hold(open);
+    this.chapterUI.onPage = (ch, i) => this.chapterPage(ch, i);
     music.onTrack = (t) => { if (audio.enabled) this.hud.nowPlaying(t); };
     audio.tier = gpu.tier === 'high' ? 'desktop' : 'phone';
-    let wasPaused = false;
     this.castUI.onOpen = (open) => {
-      if (open) { wasPaused = this.paused; this.paused = true; } else this.paused = wasPaused;
+      if (open !== this.castHeld) { this.castHeld = open; this.hold(open); }
       this.castUI.setProgress(this.bgState.musesRevealed, this.bgState.heroine);
     };
     this.sim = new Sim(seed);
     this.sim.reset(seed);
     this.drain();
     this.repaintBackglass();
+    this.showPeople();
     loadPortraits(() => { this.bgDirty = true; });
     this.bindInput();
+  }
+
+  /** Hold the game paused while a card is open; the last one to close restores the earlier state. */
+  private hold(on: boolean) {
+    if (on) { if (this.holds++ === 0) { this.heldPaused = this.paused; this.paused = true; } }
+    else if (this.holds > 0 && --this.holds === 0) this.paused = this.heldPaused;
   }
 
   // ------------------------------------------------------------------ loop
@@ -163,6 +188,8 @@ export class Game {
     }
     if (this.bgDirty) this.paintBackglassNow();
 
+    this.scene.dpr = this.gpu.dpr;
+    this.scene.viewCssW = this.gpu.width / this.gpu.dpr;
     const sc = this.scene.build(this.sim, alpha, this.time, fxDt, this.cam);
     if (sc.lcd) {
       // the reel LCD is up: repaint it (small canvas, ~0.3 ms) and upload
@@ -293,34 +320,37 @@ export class Game {
         this.hud.dynasty(e.index);
         this.bgState.dynasty = e.index;
         this.repaintBackglass();
-        if (e.announce) sfx.museUnlock();
+        if (e.announce) { sfx.museUnlock(); this.chapterDue = 'dynasty'; }
         break;
       case 'museReveal':
         if (e.kind === 'princess') {
           this.bgState.princess = e.index;
           this.bgState.musesRevealed = Math.min(MUSES.length, this.bgState.musesRevealed + 1);
           this.highlightBackglass('maiden');
-          this.castUI.reveal(MUSES[e.index % MUSES.length], 'MUSE REVEALED');
-        } else {
-          this.bgState.heroine = e.index;
+          this.revealPerson('muse', MUSES[e.index % MUSES.length], 'MUSE REVEALED');
+        } else if (!this.chapterCaptain) {
+          this.bgState.heroine = e.index % CHAMPIONS.length;
           this.highlightBackglass('sage');
-          this.castUI.reveal(CHAMPIONS[e.index % CHAMPIONS.length], 'NOW LEADING THE SQUADRON');
+          this.revealPerson('captain', CHAMPIONS[this.bgState.heroine], 'NOW LEADING THE SQUADRON');
         }
         this.castUI.setProgress(this.bgState.musesRevealed, this.bgState.heroine);
         this.repaintBackglass();
         sfx.museUnlock();
         break;
       case 'heroineRotate':
-        this.bgState.heroine = e.index;
+        if (this.chapterCaptain) break; // the chapter's champion holds command until the next chapter
+        this.bgState.heroine = e.index % CHAMPIONS.length;
         this.highlightBackglass('sage');
-        this.castUI.reveal(CHAMPIONS[e.index % CHAMPIONS.length], 'NOW LEADING THE SQUADRON');
+        this.revealPerson('captain', CHAMPIONS[this.bgState.heroine], 'NOW LEADING THE SQUADRON');
         this.castUI.setProgress(this.bgState.musesRevealed, this.bgState.heroine);
         this.repaintBackglass();
         break;
       case 'descendDone':
+        this.maybeOpenChapter();
         this.resolveTurnWaiters();
         break;
       case 'gameOver':
+        this.chapterDue = null;
         this.hud.gameOver(e.score, e.wave);
         this.resolveTurnWaiters();
         break;
@@ -328,7 +358,14 @@ export class Game {
         this.hud.hideGameOver();
         this.bgState = { dynasty: 0, princess: 0, heroine: 0, musesRevealed: 1 };
         this.scene.backglassHighlight = null;
+        this.chapterDue = null;
+        this.lastChapterWave = 0;
+        this.featured.clear();
+        this.chapterCaptain = null;
+        this.chapterUI?.clear();
+        this.castUI?.resetMet();
         this.repaintBackglass();
+        this.showPeople();
         break;
     }
   }
@@ -357,6 +394,90 @@ export class Game {
       amount: 1, circle: slot === 'dragon' || slot === 'warrior',
     };
     this.bgHighlightTimer = 2.6;
+  }
+
+  // ------------------------------------------------------------------ cast on screen
+  /** Rail portraits (wide layout) for the current captain and muse. */
+  private showPeople() {
+    if (!this.hud) return;
+    this.hud.person('captain', CHAMPIONS[this.bgState.heroine % CHAMPIONS.length]);
+    this.hud.person('muse', MUSES[this.bgState.princess % MUSES.length]);
+  }
+
+  /** Someone new steps up: a lit rail card in the wide layout, a slide-in card on tall screens. */
+  private revealPerson(slot: 'captain' | 'muse', c: CastCharacter, kicker: string) {
+    this.hud.person(slot, c, kicker);
+    if (!this.hud.wide) this.castUI.reveal(c, kicker);
+  }
+
+  /** The table as a chapter card describes it. */
+  boardFacts(): BoardFacts {
+    const s = this.sim;
+    let strongest = 0, maxRow = -1, vaultTreasure: string | null = null;
+    for (const b of s.blocks) { strongest = Math.max(strongest, b.hp); maxRow = Math.max(maxRow, b.row); }
+    // 'WAR CHEST (+5 orbs)' -> 'War Chest (+5 orbs)' inside a sentence
+    const named = (t: string) => t.replace(/^[A-Z][A-Z ]+/, (m) => m.toLowerCase().replace(/(^|\s)\S/g, (x) => x.toUpperCase()));
+    for (const p of s.pickups) if (p.vault && p.kind in TREASURE_NAMES) vaultTreasure = named(TREASURE_NAMES[p.kind as keyof typeof TREASURE_NAMES]);
+    if (!vaultTreasure && s.blocks.some((b) => b.vault && b.special === 'bomb_keg')) vaultTreasure = named(TREASURE_NAMES.keg);
+    return {
+      wave: s.wave, dynasty: s.dynastyIndex, baseHp: s.baseHp(s.wave), ramp: s.escalation ? s.ramp(s.wave) : 0, escalation: s.escalation,
+      blocks: s.blocks.length, strongest, rowsLeft: maxRow < 0 ? DANGER_ROW : Math.max(0, DANGER_ROW - maxRow),
+      orbs: s.ballCount, score: s.score, shattered: s.blocksBroken, musesRevealed: this.bgState.musesRevealed,
+      agents: s.agents, intel: s.intel, nextVault: s.nextVaultWave, vaultTreasure,
+    };
+  }
+
+  /** After a turn settles: open the chapter for a major level crossed this turn. */
+  private maybeOpenChapter() {
+    const s = this.sim;
+    if (s.phase === 'GAMEOVER') { this.chapterDue = null; return; }
+    const kind = this.chapterDue ?? (isOffensiveWave(s.wave) ? 'offensive' : null);
+    this.chapterDue = null;
+    if (!kind || s.wave === this.lastChapterWave) return;
+    this.openChapter(kind);
+  }
+
+  /** Open a chapter card now (also used by the debug API). */
+  openChapter(kind: Chapter['kind'] = 'dynasty') {
+    this.lastChapterWave = this.sim.wave;
+    const ch = chapterFor(kind, this.boardFacts(), this.featured);
+    for (const p of ch.pages) { this.featured.delete(p.c.id); this.featured.add(p.c.id); } // most recent last
+    this.chapterUI.open(ch);
+    return { wave: ch.wave, kind, pages: ch.pages.map((p) => p.c.id) };
+  }
+
+  /** A chapter page appears: lieutenants join the gallery, the champion takes command of the squadron. */
+  private chapterPage(ch: Chapter, i: number) {
+    const c = ch.pages[i].c;
+    if (c.group === 'syndicate') { this.castUI.meet(c.id); return; }
+    if (c !== ch.captain) return;
+    this.chapterCaptain = c;
+    if (this.bgState.heroine === c.slot) return;
+    this.bgState.heroine = c.slot;
+    this.castUI.setProgress(this.bgState.musesRevealed, c.slot);
+    this.hud.person('captain', c, 'TAKES COMMAND');
+    this.highlightBackglass('sage');
+    this.repaintBackglass();
+  }
+
+  /** Which backglass portrait frame (captain or muse) is under a client point, if any. */
+  glassHit(cx: number, cy: number): CastCharacter | null {
+    const r = this.gpu.canvas.getBoundingClientRect();
+    const [bx, by, bz] = this.scene.bgCenter, [bw, bh] = this.scene.bgSize;
+    const toClient = (u: number, v: number) => {
+      const q = this.cam.project([bx + (u - 0.5) * bw, by + (0.5 - v) * bh, bz]);
+      return [r.left + (q[0] * 0.5 + 0.5) * r.width, r.top + (0.5 - q[1] * 0.5) * r.height];
+    };
+    for (const slot of ['sage', 'maiden'] as const) {
+      const [x, y, w, h] = SLOT_RECTS[slot];
+      // all four corners: seen from above, the glass is keystoned (its top edge is drawn narrower)
+      const q = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => toClient(u / BG_W, v / BG_H));
+      const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+      if (cx >= Math.min(...xs) && cx <= Math.max(...xs) && cy >= Math.min(...ys) && cy <= Math.max(...ys)) {
+        return slot === 'sage' ? CHAMPIONS[this.bgState.heroine % CHAMPIONS.length] : MUSES[this.bgState.princess % MUSES.length];
+      }
+    }
+    return null;
   }
 
   // ------------------------------------------------------------------ audio
@@ -392,7 +513,16 @@ export class Game {
   private updateHud() {
     const s = this.sim;
     const key = `${s.wave}|${s.score}|${s.ballCount}`;
-    if (key !== this.hudCache) { this.hudCache = key; this.hud.stats(s.wave, s.score, s.ballCount); }
+    if (key !== this.hudCache) {
+      this.hudCache = key;
+      this.hud.stats(s.wave, s.score, s.ballCount);
+      if (this.hud.wide) {
+        // what the people on the rails are doing on the table right now
+        this.hud.personNote('captain', `Leads your ${s.ballCount} orbs`);
+        const left = Math.max(1, s.nextMuseBlockThreshold - s.blocksBroken);
+        this.hud.personNote('muse', `${this.bgState.musesRevealed} of ${MUSES.length} revealed · next after ${left} more ${left === 1 ? 'tile' : 'tiles'}`);
+      }
+    }
   }
 
   private toScreen(p: V3): [number, number] | null {
@@ -404,7 +534,11 @@ export class Game {
 
   // ------------------------------------------------------------------ camera
   private refit() {
-    const name = this.camMode === 'auto' ? (this.aspect < 0.85 ? 'tactical' : 'player') : this.camMode;
+    if (this.hud.layout(window.innerWidth, window.innerHeight)) { this.hudCache = ''; this.showPeople(); }
+    // Auto: the steep tactical view on portrait screens and on short wide ones (a phone or an unfolded
+    // foldable on its side), where the low player view shrinks the far rows; the player view elsewhere.
+    const steep = this.aspect < 0.85 || window.innerHeight < 760;
+    const name = this.camMode === 'auto' ? (steep ? 'tactical' : 'player') : this.camMode;
     this.cam.fit(this.aspect, PRESETS[name], this.hud.insets());
     audio.setListener(this.cam.pos, this.cam.forward, this.cam.trueUp);
     audio.fitStage(localToWorld([0, 0, -TABLE_D / 2]), TABLE_W / 2);
@@ -476,6 +610,9 @@ export class Game {
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', (e) => {
       this.ensureAudio();
+      // a tap on a portrait on the backglass opens that character's story (and never fires a volley)
+      const who = this.glassHit(e.clientX, e.clientY);
+      if (who) { this.castUI.open(who.id); e.preventDefault(); return; }
       if (this.sim.phase !== 'AIMING') return;
       // an agent in hand + a tap on a telegraphed tile = sabotage, not an aim
       if (this.sim.agents > 0) {
@@ -489,7 +626,7 @@ export class Game {
     });
     canvas.addEventListener('pointermove', (e) => {
       if (this.dragging && this.sim.phase === 'AIMING') this.aimAtClient(e.clientX, e.clientY);
-      else if (e.pointerType === 'mouse') canvas.style.cursor = this.sim.agents > 0 && this.sim.phase === 'AIMING' && this.rackHit(e.clientX, e.clientY) !== null ? 'pointer' : '';
+      else if (e.pointerType === 'mouse') canvas.style.cursor = this.glassHit(e.clientX, e.clientY) || (this.sim.agents > 0 && this.sim.phase === 'AIMING' && this.rackHit(e.clientX, e.clientY) !== null) ? 'pointer' : '';
     });
     const up = () => {
       if (!this.dragging) return;
@@ -500,6 +637,7 @@ export class Game {
     canvas.addEventListener('pointercancel', () => { this.dragging = false; });
     window.addEventListener('keydown', (e) => {
       this.ensureAudio();
+      if (this.castUI.isOpen || this.chapterUI.isOpen) return;
       if (e.key === 'c') { this.cycleCamera(); return; }
       if (e.key === 'f') { this.toggleFullscreen(); return; }
       if (this.sim.phase !== 'AIMING') return;

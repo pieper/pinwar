@@ -25,6 +25,8 @@ export class CastUI {
   private tab: Tab = 'champion';
   private musesRevealed = 1;
   private captain = 0;
+  /** Lieutenants who have shown their faces in a chapter this game. */
+  private met = new Set<string>();
   /** Called when the gallery opens (true) or closes (false), so the game can pause. */
   onOpen: (open: boolean) => void = () => {};
 
@@ -53,6 +55,9 @@ export class CastUI {
   }
 
   setProgress(musesRevealed: number, captain: number) { this.musesRevealed = musesRevealed; this.captain = captain; }
+  /** A Syndicate lieutenant stepped forward (a chapter card): their page opens in the gallery. */
+  meet(id: string) { this.met.add(id); }
+  resetMet() { this.met.clear(); }
 
   /** Slide in a card for a newly revealed muse or the captain now leading the squadron. */
   reveal(c: CastCharacter, kicker: string) {
@@ -86,7 +91,7 @@ export class CastUI {
   private unlocked(c: CastCharacter) {
     if (c.group === 'champion') return true;
     if (c.group === 'muse') return c.slot < this.musesRevealed;
-    return false; // the Syndicate shows its faces in the war layer (Phase 7)
+    return this.met.has(c.id); // the Syndicate shows its faces as its lieutenants enter the war
   }
 
   private render(pickId?: string) {
@@ -112,9 +117,9 @@ export class CastUI {
           <div class="facts">${pick.age} · ${esc(pick.heritage)} · ${esc(pick.occupation)}</div>
           <blockquote>“${esc(pick.case)}”</blockquote>
           <p>${esc(pick.bio)}</p>
-          <p class="why"><b>Why the crown:</b> ${esc(pick.motivation)}</p>
+          <p class="why"><b>${pick.group === 'syndicate' ? 'Why the Syndicate:' : 'Why the crown:'}</b> ${esc(pick.motivation)}</p>
         </div>
-      </article>` : `<p class="hint">${this.tab === 'syndicate' ? 'The Iron Lotus lieutenants reveal themselves when the war machines arrive.' : 'Choose a portrait to read their story.'}</p>`;
+      </article>` : `<p class="hint">${this.tab === 'syndicate' && !this.met.size ? 'The Iron Lotus lieutenants reveal themselves as each new era begins.' : 'Choose a portrait to read their story.'}</p>`;
     this.gallery.innerHTML = `
       <div class="sheet">
         <header><h2>THE PARAGON GALA<span>${count}</span></h2><button data-close>✕</button></header>

@@ -1,4 +1,5 @@
 // WGSL sources. One shared chunk (frame uniforms + lighting) is prepended to each scene shader.
+import { ATLAS_COLS } from './glyphs';
 
 export const MAX_LIGHTS = 96;
 
@@ -413,7 +414,7 @@ export function glyphOverlayWGSL(multisampledDepth: boolean) {
 @group(1) @binding(2) var sceneDepth: ${multisampledDepth ? 'texture_depth_multisampled_2d' : 'texture_depth_2d'};
 
 struct GIn { @location(0) center: vec4f, @location(1) glyph: vec4f, @location(2) color: vec4f };
-// center: xyz world, w = size (m). glyph: x = index, y = offset (glyph widths), z = atlas cols, w = glow
+// center: xyz world, w = size (m). glyph: x = index, y = offset (glyph widths), z = min height (device px), w = glow
 struct VOut {
   @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1) color: vec4f,
   @location(2) @interpolate(flat) glow: f32, @location(3) @interpolate(flat) vis: f32,
@@ -428,14 +429,15 @@ struct VOut {
   let c0 = F.viewProj * vec4f(g.center.xyz, 1.0);
   let c1 = F.viewProj * vec4f(g.center.xyz + up * g.center.w, 1.0);
   let pxH = abs(c1.y / c1.w - c0.y / c0.w) * 0.5 * F.screen.y;
-  let minPx = max(20.0, F.screen.y * 0.019);
+  // never smaller than the caller's floor (CSS px x DPR, so phones get legible numerals) or ~2% of the screen
+  let minPx = max(g.glyph.z, F.screen.y * 0.019);
   let size = g.center.w * max(1.0, minPx / max(pxH, 1e-3));
   let w = size * 0.62;
   let p = g.center.xyz + right * ((c.x - 0.5) * w + g.glyph.y * w * 0.68) + up * (c.y - 0.5) * size;
   var o: VOut;
   o.clip = F.viewProj * vec4f(p, 1.0);
   o.clip.z = 0.0;
-  let cols = g.glyph.z;
+  let cols = ${ATLAS_COLS}.0;
   let idx = g.glyph.x;
   let cell = vec2f(floor(idx % cols), floor(idx / cols));
   o.uv = (cell + vec2f(c.x, 1.0 - c.y)) / cols;

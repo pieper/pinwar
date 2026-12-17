@@ -2,6 +2,7 @@
 import { mat4, vec3, type Mat4 } from 'wgpu-matrix';
 import { localToWorld, TABLE_D, TABLE_W, type V3 } from '../world';
 
+export interface Insets { top: number; bottom: number; left: number; right: number }
 export interface CameraPreset { name: string; elevDeg: number; fovY: number; lookAt: number; margin: number }
 
 export const PRESETS: Record<string, CameraPreset> = {
@@ -26,8 +27,8 @@ export class Camera {
   invViewProj: Mat4 = mat4.identity();
   /** Extra points (world) that must stay in frame, e.g. the backbox. */
   framePoints: V3[] = [];
-  /** HUD bands to keep clear, NDC units. */
-  inset = { top: 0, bottom: 0 };
+  /** HUD bands to keep clear, NDC units (the screen is 2 wide and 2 tall). */
+  inset: Insets = { top: 0, bottom: 0, left: 0, right: 0 };
 
   update() {
     mat4.lookAt(this.pos, this.target, this.up, this.view);
@@ -55,11 +56,13 @@ export class Camera {
 
   /**
    * Fit the table (+ framePoints) into view for the given aspect and preset.
-   * `inset` keeps the fit clear of HUD bands: top and bottom, in NDC units (the screen is 2 tall).
+   * `inset` keeps the fit clear of HUD bands on each side, in NDC units (the screen is 2 wide, 2 tall):
+   * top/bottom bars on tall screens, side rails on wide ones.
    */
-  fit(aspect: number, preset: CameraPreset = this.preset, inset: { top: number; bottom: number } = this.inset) {
+  fit(aspect: number, preset: CameraPreset = this.preset, inset: Insets = this.inset) {
     this.inset = inset;
     const yHi = preset.margin - inset.top, yLo = -preset.margin + inset.bottom;
+    const xHi = preset.margin - inset.right, xLo = -preset.margin + inset.left;
     this.preset = preset;
     this.aspect = aspect;
     this.fovY = preset.fovY;
@@ -77,7 +80,7 @@ export class Camera {
       for (let k = 0; k < 28; k++) {
         const mid = (lo + hi) / 2;
         this.placeAt(target, dir, mid);
-        const ok = pts.every((p) => { const q = this.project(p); return Math.abs(q[0]) <= preset.margin && q[1] <= yHi && q[1] >= yLo && q[2] > 0 && q[2] < 1; });
+        const ok = pts.every((p) => { const q = this.project(p); return q[0] <= xHi && q[0] >= xLo && q[1] <= yHi && q[1] >= yLo && q[2] > 0 && q[2] < 1; });
         if (ok) hi = mid; else lo = mid;
       }
       dist = hi;
@@ -85,7 +88,7 @@ export class Camera {
       // Re-centre the target on the projected bounds.
       let minX = 9, maxX = -9, minY = 9, maxY = -9;
       for (const p of pts) { const q = this.project(p); minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]); minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]); }
-      const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2 - (yHi + yLo) / 2;
+      const cx = (minX + maxX) / 2 - (xHi + xLo) / 2, cy = (minY + maxY) / 2 - (yHi + yLo) / 2;
       const right = [this.view[0], this.view[4], this.view[8]];
       const up = this.trueUp;
       const k = dist * Math.tan((this.fovY * Math.PI) / 360);
