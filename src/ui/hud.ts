@@ -11,6 +11,12 @@ export interface HudActions {
   speed(): void; recall(): void; sound(): void; camera(): void; restart(): void; cast(): void; fullscreen(): void;
   /** A rail portrait was tapped: show that character's story. */
   person(id: string): void;
+  /** The title was tapped: show or hide the build and screen panel. */
+  info(): void;
+  /** Load the newer deployed build. */
+  update(): void;
+  /** Load the page again, bypassing caches. */
+  reload(): void;
 }
 
 export type PersonSlot = 'captain' | 'muse';
@@ -43,13 +49,14 @@ export class Hud {
     root.innerHTML = `
       <div class="rail left">
         <header class="bar">
-          <div class="brand"><span class="mark">龍</span><div><div class="title">PINWAR</div><div class="dyn" data-k="dynasty">Tang Dynasty</div></div></div>
+          <div class="brand" data-k="brand" role="button" tabindex="0"><span class="mark">龍</span><div><div class="title">PINWAR</div><div class="dyn" data-k="dynasty">Tang Dynasty</div></div></div>
           <div class="stats">
             <div class="stat"><label>Wave</label><b data-k="wave">1</b></div>
             <div class="stat"><label>Score</label><b data-k="score">0</b></div>
             <div class="stat orbs"><label>Orbs</label><b data-k="orbs">10</b></div>
           </div>
         </header>
+        <button class="update" data-a="update" data-k="update" hidden><i>⟳</i><span>New version · tap to update</span></button>
         <div class="announce" data-k="announce">Drag to aim (8-bounce sightline) • release to unleash your squadron</div>
         ${person('captain', 'SQUADRON CAPTAIN')}
         <div class="music" data-k="music"></div>
@@ -66,6 +73,9 @@ export class Hud {
           ${btn('restart', '⟲ Restart')}
         </footer>
         ${person('muse', 'MUSE OF THE GALA')}
+      </div>
+      <div class="diag" data-k="diag" hidden><pre data-k="diagText"></pre>
+        <div class="row"><button data-a="reload"><i>⟳</i><span>Reload</span></button><button data-a="info"><span>Close</span></button></div>
       </div>
       <div class="modal" data-k="over" hidden>
         <div class="card">
@@ -87,7 +97,26 @@ export class Hud {
       card.addEventListener('click', (e) => { e.stopPropagation(); if (this.people[slot]) actions.person(this.people[slot]); });
       card.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && this.people[slot]) { e.preventDefault(); e.stopPropagation(); actions.person(this.people[slot]); } });
     }
+    const brand = this.el.brand;
+    brand.addEventListener('pointerdown', (e) => e.stopPropagation());
+    brand.addEventListener('click', (e) => { e.stopPropagation(); actions.info(); });
+    this.el.diag.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.floatLayer = this.el.floats;
+  }
+
+  /** Show the build and screen panel with these lines, or hide it (null). */
+  info(lines: string[] | null) {
+    this.el.diag.hidden = !lines;
+    if (lines) this.el.diagText.textContent = lines.join('\n');
+  }
+
+  get infoOpen() { return !this.el.diag.hidden; }
+
+  /** Offer the newer build (when one was found mid-game, so it doesn't reload under the player). */
+  updateReady(id: string) {
+    const b = this.el.update;
+    b.hidden = false;
+    b.title = `Build ${id} is out`;
   }
 
   /** Pick the layout for a viewport (CSS px). Returns true when it changed. */

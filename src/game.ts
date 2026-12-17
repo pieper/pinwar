@@ -2,7 +2,7 @@
 // camera framing, and the debug hooks used by pwctl.
 import { vec3 } from 'wgpu-matrix';
 import { Sim } from './sim/sim';
-import { BALL_R, BASE_BALL_SPEED, DANGER_ROW, reelStopTimes, TICK_DT } from './sim/constants';
+import { BALL_R, BASE_BALL_SPEED, CELL, DANGER_ROW, LOGICAL_H, LOGICAL_W, reelStopTimes, TICK_DT, TOP_OFFSET } from './sim/constants';
 import { TREASURE_NAMES } from './sim/sim';
 import type { SimEvent } from './sim/types';
 import { resizeGpu, type Gpu } from './gpu/device';
@@ -22,6 +22,7 @@ import { sfx } from './audio/sfx';
 import { music } from './audio/music';
 import type { ImpactMaterial } from './audio/modal';
 import { Hud } from './ui/hud';
+import { BUILD, reloadFresh, watchForUpdates } from './ui/update';
 import { boardToWorld, localToWorld, rayToBoard, S, TABLE_D, TABLE_W, type V3 } from './world';
 import { loadScenario, SCENARIOS } from './debug/scenarios';
 import type { CaptureResult, DebugHooks } from './debug/api';
@@ -68,6 +69,11 @@ export class Game {
   private heldPaused = false;
   private castHeld = false;
   private hudCache = '';
+  /** The camera preset in use and the layout it was fitted to (window size and HUD bands). */
+  private camName = '';
+  private fitKey = '';
+  private layoutClock = 0;
+  private safeProbe: HTMLElement | null = null;
   private captures: Array<{ scale: number; resolve: (r: CaptureResult) => void }> = [];
   private turnWaiters: Array<() => void> = [];
   private frames = 0;
@@ -104,6 +110,15 @@ export class Game {
       cast: () => this.castUI.open(),
       fullscreen: () => this.toggleFullscreen(),
       person: (id) => this.castUI.open(id),
+      info: () => this.hud.info(this.hud.infoOpen ? null : this.infoLines()),
+      update: () => reloadFresh(),
+      reload: () => reloadFresh(),
+    });
+    // A newer deploy: load it straight away if the first volley hasn't flown, else offer a button.
+    watchForUpdates((id) => {
+      const played = this.sim.wave > 1 || this.sim.phase !== 'AIMING';
+      if (!played && reloadFresh(id)) return;
+      this.hud.updateReady(id);
     });
     if (standalone()) this.hud.el.fullscreen.hidden = true; // launched from the Home Screen: already full
     onFullscreenChange((on) => this.hud.setButton('fullscreen', on ? '⛶ Exit' : '⛶ Full', on));
@@ -164,6 +179,13 @@ export class Game {
     resizeGpu(this.gpu);
     const aspect = this.gpu.width / Math.max(1, this.gpu.height);
     if (Math.abs(aspect - this.aspect) > 1e-4) { this.aspect = aspect; this.refit(); }
+    // Twice a second: refit if the HUD bands moved without the canvas changing shape (safe areas,
+    // fonts, a Home Screen launch settling), and refresh the info panel while it is open.
+    if ((this.layoutClock -= dt) <= 0) {
+      this.layoutClock = 0.5;
+      if (this.layoutKey() !== this.fitKey) this.refit();
+      if (this.hud.infoOpen) this.hud.info(this.infoLines());
+    }
 
     if (!this.paused) {
       this.acc += dt * this.timescale;
@@ -539,9 +561,54 @@ export class Game {
     // foldable on its side), where the low player view shrinks the far rows; the player view elsewhere.
     const steep = this.aspect < 0.85 || window.innerHeight < 760;
     const name = this.camMode === 'auto' ? (steep ? 'tactical' : 'player') : this.camMode;
+    this.camName = name;
     this.cam.fit(this.aspect, PRESETS[name], this.hud.insets());
+    this.fitKey = this.layoutKey();
     audio.setListener(this.cam.pos, this.cam.forward, this.cam.trueUp);
     audio.fitStage(localToWorld([0, 0, -TABLE_D / 2]), TABLE_W / 2);
+  }
+
+  private layoutKey(): string {
+    const i = this.hud.insets();
+    return `${window.innerWidth}x${window.innerHeight}:${[i.top, i.bottom, i.left, i.right].map((v) => v.toFixed(3)).join(',')}`;
+  }
+
+  /** The info panel: the build, and what the screen looks like to the game. */
+  private infoLines(): string[] {
+    const r = Math.round;
+    const vv = window.visualViewport;
+    const o = innerWidth > innerHeight ? 'landscape' : 'portrait';
+    if (!this.safeProbe) {
+      this.safeProbe = document.createElement('div');
+      this.safeProbe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;' +
+        'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.appendChild(this.safeProbe);
+    }
+    const cs = getComputedStyle(this.safeProbe);
+    const sa = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map((v) => r(parseFloat(v) || 0));
+    // the board's on-screen box, and one cell's width at the far and near ends of the tile rows
+    const pts = [[0, 0], [LOGICAL_W, 0], [0, LOGICAL_H], [LOGICAL_W, LOGICAL_H]].map(([x, y]) => this.toScreen(boardToWorld(x, y)));
+    const cell = (row: number) => {
+      const y = TOP_OFFSET + (row + 0.5) * CELL;
+      const a = this.toScreen(boardToWorld(LOGICAL_W / 2 - CELL / 2, y)), b = this.toScreen(boardToWorld(LOGICAL_W / 2 + CELL / 2, y));
+      return a && b ? r(Math.hypot(b[0] - a[0], b[1] - a[1])) : 0;
+    };
+    let board = 'board off screen';
+    if (pts.every(Boolean)) {
+      const xs = pts.map((p) => p![0]), ys = pts.map((p) => p![1]);
+      board = `board ${r(Math.max(...xs) - Math.min(...xs))}×${r(Math.max(...ys) - Math.min(...ys))} · cells ${cell(0)}–${cell(DANGER_ROW - 1)} wide`;
+    }
+    return [
+      `PinWar ${BUILD.id} · built ${BUILD.at}`,
+      `${standalone() ? 'Home Screen app' : 'browser tab'} · ${o}`,
+      `window ${innerWidth}×${innerHeight} · screen ${screen.width}×${screen.height} · dpr ${devicePixelRatio}`,
+      vv ? `visible ${r(vv.width)}×${r(vv.height)} · zoom ${vv.scale.toFixed(2)}` : 'visible ?',
+      `safe area top ${sa[0]} right ${sa[1]} bottom ${sa[2]} left ${sa[3]}`,
+      `layout ${this.hud.wide ? 'wide (side rails)' : 'tall (top and bottom bars)'} · camera ${this.camName}${this.camMode === 'auto' ? ' (auto)' : ''}`,
+      `canvas ${this.gpu.width}×${this.gpu.height} px at ×${this.gpu.dpr}`,
+      board,
+      `(sizes in CSS px)`,
+    ];
   }
 
   private toggleFullscreen() {

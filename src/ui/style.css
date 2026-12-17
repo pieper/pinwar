@@ -224,3 +224,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #06020a; col
 #hud:not(.wide) .chapter .board li { font-size: 12.5px; }
 #hud:not(.wide) .chapter .page .face img { object-position: 50% 22%; }
 #hud:not(.wide) .chapter .txt { overflow: visible; }
+
+/* ---------- build stamp, screen readout, update offer ---------- */
+#hud .brand { pointer-events: auto; cursor: pointer; outline: none; }
+#hud .update { position: absolute; z-index: 3; top: calc(max(8px, env(safe-area-inset-top)) + 54px); left: 50%; transform: translateX(-50%);
+  white-space: nowrap; color: #e9fffb; border-color: #5fe6ff; background: linear-gradient(180deg, #0f5a50, #06302a);
+  box-shadow: 0 0 0 1px #000 inset, 0 0 18px #5fe6ff66; }
+#hud.wide .update { position: static; transform: none; flex: none; white-space: normal; }
+#hud .diag { position: absolute; z-index: 7; top: calc(max(8px, env(safe-area-inset-top)) + 8px); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 16px); padding: 10px 12px; border-radius: 12px; pointer-events: auto;
+  background: #0a0206f2; border: 1px solid #d4a24c; box-shadow: 0 12px 40px #000c; }
+#hud .diag[hidden] { display: none; }
+#hud .diag pre { margin: 0 0 8px; font: 12px/1.45 ui-monospace, Menlo, monospace; color: #ffe7b0; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+#hud .diag .row { display: flex; gap: 8px; justify-content: flex-end; }
